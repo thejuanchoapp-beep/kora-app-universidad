@@ -1,3 +1,8 @@
+﻿import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+
+export const SUPABASE_URL = 'https://eghlrevvvfekabhnphyr.supabase.co';
+export const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_C8tFiT5PFEiOpQeOEx4pqA_HdQ78ToC';
+export const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
 // Cursia - Capa de acceso (usuario + contraseña/código).
 // No contiene usuarios, contraseñas ni claves: el endpoint lo configura el despliegue.
 // Este módulo usa localStorage propio y no toca js/storage.js ni js/db.js.
@@ -181,3 +186,5 @@ export async function login(username, password) {
   if (!saveSession(session)) throw new Error("No se pudo guardar la sesión en este dispositivo.");
   return session;
 }
+
+
