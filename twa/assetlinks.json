@@ -1,11 +1,11 @@
-[
+﻿[
   {
     "relation": ["delegate_permission/common.handle_all_urls"],
     "target": {
       "namespace": "android_app",
-      "package_name": "com.cursia.app",
+      "package_name": "io.github.thejuanchoapp_beep.kora_app_universidad",
       "sha256_cert_fingerprints": [
-        "REEMPLAZA_CON_LA_HUELLA_SHA256_DEL_KEYSTORE"
+        "50:32:6B:41:B5:58:72:A7:B2:A4:30:6E:15:81:34:BE:BB:6E:80:4D:34:BB:FD:88:CB:0E:A0:55:61:26:F7:48"
       ]
     }
   }
