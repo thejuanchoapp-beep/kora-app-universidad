@@ -130,61 +130,32 @@ export function clearSession() {
 }
 
 export async function login(username, password) {
-  const user = normalizeUsername(username);
-  const pass = normalizePassword(password);
-  if (!user) throw new Error("Escribe tu usuario.");
+  const email = String(username || '').trim().toLowerCase();
+  const pass = String(password || '');
 
-  if (isDevBypass()) {
-    // Modo de prueba aislado: sin red, solo si el despliegue lo activa explícitamente.
-    const session = {
-      username: user,
-      deviceId: getDeviceId(),
-      token: "dev-" + randomFallback(),
-      expiresAt: new Date(Date.now() + SESSION_DAYS_DEV * 86400000).toISOString(),
-    };
-    if (!saveSession(session)) throw new Error("No se pudo guardar la sesión en este dispositivo.");
-    return session;
+  if (!email || !pass) {
+    return { ok: false, error: 'Ingresa correo y contraseña.' };
   }
 
-  if (!pass) throw new Error("Escribe tu contraseña o código.");
-  const endpoint = getAuthEndpoint();
-  if (!endpoint) throw new Error("Acceso no configurado en este dispositivo.");
-
-  let response;
-  const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
-  const timer = controller ? setTimeout(() => controller.abort(), 12000) : null;
-  try {
-    response = await fetch(endpoint, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ username: user, password: pass, deviceId: getDeviceId() }),
-      signal: controller ? controller.signal : undefined,
-    });
-  } catch (e) {
-    throw new Error(e && e.name === "AbortError"
-      ? "La conexión tardó demasiado. Intenta de nuevo."
-      : "Sin conexión para activar");
-  } finally {
-    if (timer) clearTimeout(timer);
+  const { data, error } = await supabase.auth.signInWithPassword({ email, password: pass });
+  if (error) {
+    return { ok: false, error: error.message || 'Credenciales inválidas.' };
   }
 
-  let data = null;
-  try { data = await response.json(); } catch (e) { data = null; }
-  if (!response.ok || !data || data.valid !== true) {
-    const serverError = data ? sanitizeServerText(data.error, 200) : "";
-    throw new Error(serverError || "Usuario o contraseña incorrectos.");
-  }
-  // El Worker puede responder solo { valid: true, username }: se crea una sesión
-  // local con token propio y vigencia por defecto para el desbloqueo offline.
-  const token = (typeof data.token === "string" && data.token.trim())
-    ? data.token.trim().slice(0, 512)
-    : "local-" + randomFallback();
-  const expiresAt = normalizeExpiry(data.expiresAt)
-    || new Date(Date.now() + SESSION_DAYS_DEFAULT * 86400000).toISOString();
+  const session = {
+    username: data.user?.email || email,
+    deviceId: typeof getDeviceId === 'function' ? getDeviceId() : '',
+    token: data.session?.access_token || '',
+    expiresAt: data.session?.expires_at
+      ? data.session.expires_at * 1000
+      : Date.now() + 3600 * 1000
+  };
 
-  const session = { username: normalizeUsername(data.username) || user, deviceId: getDeviceId(), token, expiresAt };
-  if (!saveSession(session)) throw new Error("No se pudo guardar la sesión en este dispositivo.");
-  return session;
+  if (typeof saveSession === 'function') {
+    saveSession(session);
+  }
+
+  return { ok: true, session, user: data.user };
 }
 
 
@@ -222,3 +193,4 @@ export async function cerrarSesionSupabase() {
   if (typeof clearSession === 'function') clearSession();
   return { ok: !error, error: error?.message || null };
 }
+
