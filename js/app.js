@@ -5048,7 +5048,31 @@ function normalizeTime(t) {
       setTimeout(() => { try { location.reload(); } catch (e) { /* sin recarga */ } }, 350);
       return true;
     }
-  async function handleCloudBackupLoad() {
+  function unwrapCloudBackupEnvelope(input, depth = 0) {
+  if (!input || depth > 4) return input;
+  if (typeof input === "string") {
+    const trimmed = input.trim();
+    if (!trimmed) return input;
+    try {
+      return unwrapCloudBackupEnvelope(JSON.parse(trimmed), depth + 1);
+    } catch (e) {
+      return input;
+    }
+  }
+  if (typeof input !== "object" || Array.isArray(input)) return input;
+  if (Array.isArray(input.subjects)) return input;
+  const keys = ["backup", "payload", "state", "data", "value", "item", "record", "snapshot"];
+  for (const k of keys) {
+    if (input[k] !== undefined && input[k] !== null) {
+      const candidate = unwrapCloudBackupEnvelope(input[k], depth + 1);
+      if (candidate && typeof candidate === "object" && Array.isArray(candidate.subjects)) {
+        return candidate;
+      }
+    }
+  }
+  return input;
+}
+async function handleCloudBackupLoad() {
     showCloudBackupError("");
     const session = await getCloudSession();
     if (!session) { showCloudBackupError("Inicia sesión para usar el respaldo en la nube."); return; }
@@ -5065,7 +5089,7 @@ function normalizeTime(t) {
             writeCloudBackupLast(iso);
             renderCloudBackupMeta(iso);
           }
-      const rawBackup = (data && (data.backup ?? data.payload ?? data.state ?? data.data ?? data.value ?? data.item ?? data.record)) ?? data; console.warn("[cloud-backup] load keys:", data && Object.keys(data)); await applyCloudBackup(rawBackup);
+        const rawBackup = unwrapCloudBackupEnvelope(data); console.warn("[cloud-backup] load keys:", data && Object.keys(data)); await applyCloudBackup(rawBackup);
         } catch (e) {
           showCloudBackupError((e && e.message) || "No se pudo restaurar el respaldo.");
         } finally {
