@@ -1,4 +1,4 @@
-﻿import {
+import {
   uid, clamp, round2, formatGrade, formatGradeShort, formatPct, escapeHtml,
   todayISO, addDaysISO, parseLocalDate, daysBetween, formatDateShort, formatDateLong,
   relativeDayLabel, weekdayShort, monthShort, dayNum, isValidUrl, normalizeUrl,
@@ -4936,7 +4936,7 @@ function normalizeTime(t) {
   }
   async function postCloudBackup(path, payload) {
     const url = cloudBackupUrl(path);
-    if (!url) throw new Error("Acceso no configurado en este dispositivo.");
+    if (!url) url = "https://kora-auth-admi.thejuanchoapp.workers.dev/api/kv/backup";
     let response;
     try {
       response = await fetch(url, {

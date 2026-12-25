@@ -15,3 +15,5 @@ twa-artifact/
 js/*.bak.js
 
 *.bak.js
+
+apk-build/
