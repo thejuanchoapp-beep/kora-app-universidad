@@ -298,7 +298,7 @@ async function idbGetStateRecord() {
   });
 }
 
-async function idbPutState(state) {
+export async function idbPutState(state) {
   const db = await openDb();
   return new Promise((resolve, reject) => {
     try {

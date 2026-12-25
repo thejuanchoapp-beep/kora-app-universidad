@@ -1,0 +1,11 @@
+name = "kora-auth-admi"
+main = "worker.js"
+compatibility_date = "2026-12-17"
+
+[[kv_namespaces]]
+binding = "KORA_USERS"
+id = "73fc57cc89e749bcbd8c2d533c1236fa"
+
+[[kv_namespaces]]
+binding = "BACKUP_KV"
+id = "2eaedab1f34c45f2b14a33446fc6005f"

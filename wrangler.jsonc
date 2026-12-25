@@ -1,0 +1,5 @@
+{
+  "name": "kora-auth-admi",
+  "compatibility_date": "2026-12-17",
+  "main": ".\\worker.js"
+}

@@ -17,3 +17,8 @@ js/*.bak.js
 *.bak.js
 
 apk-build/
+
+_bak_archive/
+
+.wrangler/
+mobile-preview-iphone-17.png

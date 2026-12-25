@@ -5,7 +5,7 @@ import {
   getTypeLabel, TYPE_LABELS, WEEK_ORDER, getDayName, getDayNameShort,
   formatTimeRange, toTimeMinutes, fileSizeLabel
 } from "./utils.js";
-import { STORAGE_KEY, loadState, saveState, saveStateLocalOnly, exportStateAsJson, parseImportedJson, downloadTextFile, defaultState } from "./storage.js";
+import { STORAGE_KEY, loadState, saveState, saveStateLocalOnly, idbPutState, exportStateAsJson, parseImportedJson, downloadTextFile, defaultState } from "./storage.js";
 import { getActiveSession, getDeviceId, login, clearSession, isDevBypass, sanitizeServerText } from "./auth.js";
 
 (() => {
@@ -4934,30 +4934,26 @@ function normalizeTime(t) {
   function showCloudBackupError(message) {
     if (dom.cloudBackupError) dom.cloudBackupError.textContent = sanitizeServerText(message, 200);
   }
-  async function postCloudBackup(path, payload) {
-    const url = cloudBackupUrl(path);
-    if (!url) url = "https://kora-auth-admi.thejuanchoapp.workers.dev/api/kv/backup";
-    let response;
-    try {
-      response = await fetch(url, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
-      });
-    } catch (e) {
-      throw new Error("Sin conexión para respaldar");
-    }
-    let data = null;
-    try { data = await response.json(); } catch (e) { data = null; }
-    if (!response.ok || !data) {
-      const serverError = data ? sanitizeServerText(data.error, 200) : "";
-      throw new Error(serverError || "No se pudo completar el respaldo.");
-    }
-    if (typeof data.error === "string" && data.error.trim()) {
-      throw new Error(sanitizeServerText(data.error, 200) || "No se pudo completar el respaldo.");
-    }
-    return data;
+async function postCloudBackup(path, payload) {
+  const isSave = String(path || "").includes("/save") || payload?.action === "save";
+  const deviceId = payload?.deviceId || window.KoraCloudBackup?.getKoraDeviceId?.() || "default";
+  if (window.KoraCloudBackup) {
+    return isSave
+      ? await window.KoraCloudBackup.guardarRespaldoNube(payload?.data)
+      : await window.KoraCloudBackup.restaurarRespaldoNube();
   }
+  const token = localStorage.getItem("kora_kv_token") || localStorage.getItem("kora_token") || localStorage.getItem("auth_token") || localStorage.getItem("token") || "";
+  if (!token) throw new Error("Sesión no iniciada (falta token)");
+  const url = cloudBackupUrl(path) || "https://kora-auth-admi.thejuanchoapp.workers.dev/api/kv/backup";
+  const response = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
+    body: JSON.stringify({ action: isSave ? "save" : "load", deviceId, ...(isSave ? { data: payload?.data } : {}) })
+  });
+  const json = await response.json().catch(() => ({}));
+  if (!response.ok || json?.ok === false) throw new Error(json?.error || `Error ${response.status} en respaldo`);
+  return json;
+}
   async function handleCloudBackupSave() {
     showCloudBackupError("");
     const session = await getCloudSession();
@@ -5043,7 +5039,10 @@ function normalizeTime(t) {
         showCloudBackupError("No se pudo guardar el respaldo en este dispositivo.");
         return false;
       }
-      try { await saveState(clean); } catch (e) { console.warn("No se pudo sincronizar el respaldo restaurado."); }
+      clean.meta = Object.assign({}, clean.meta || {}, { updatedAt: new Date().toISOString() });
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(clean)); } catch (e) {}
+    try { await idbPutState(clean); } catch (e) { console.warn("No se pudo escribir IndexedDB en restauración:", e); }
+    try { await saveState(clean); } catch (e) { console.warn("No se pudo sincronizar el respaldo restaurado."); }
       toast("Respaldo restaurado. Recargando…", "success");
       setTimeout(() => { try { location.reload(); } catch (e) { /* sin recarga */ } }, 350);
       return true;
