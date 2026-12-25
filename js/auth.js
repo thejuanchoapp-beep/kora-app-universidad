@@ -188,3 +188,37 @@ export async function login(username, password) {
 }
 
 
+
+export async function registrarEstudiante({ email, password, nombre = '', matricula = '' }) {
+  const cleanEmail = String(email || '').trim().toLowerCase();
+  const { data, error } = await supabase.auth.signUp({
+    email: cleanEmail,
+    password,
+    options: {
+      data: { nombre: String(nombre || '').trim(), matricula: String(matricula || '').trim() }
+    }
+  });
+
+  if (error) return { ok: false, error: error.message };
+
+  const sessionObj = data.session
+    ? {
+        username: cleanEmail,
+        deviceId: typeof getDeviceId === 'function' ? getDeviceId() : '',
+        token: data.session.access_token,
+        expiresAt: data.session.expires_at ? data.session.expires_at * 1000 : Date.now() + 3600 * 1000
+      }
+    : null;
+
+  if (sessionObj && typeof saveSession === 'function') {
+    saveSession(sessionObj);
+  }
+
+  return { ok: true, user: data.user, session: sessionObj };
+}
+
+export async function cerrarSesionSupabase() {
+  const { error } = await supabase.auth.signOut();
+  if (typeof clearSession === 'function') clearSession();
+  return { ok: !error, error: error?.message || null };
+}
