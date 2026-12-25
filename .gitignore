@@ -1,0 +1,12 @@
+# Variables de entorno y secretos
+.env*
+*.jks
+*.keystore
+
+# Dependencias y salidas de compilación
+node_modules/
+android/app/build/
+dist/
+
+# Archivos temporales
+tmp_*

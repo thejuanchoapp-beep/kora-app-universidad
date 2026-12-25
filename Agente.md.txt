@@ -1,0 +1,33 @@
+# Proyecto: Cursia (MVP — Centro de Mando Universitario)
+
+## Objetivo
+Construir una Progressive Web App (PWA) móvil-first para que estudiantes universitarios organicen sus materias, calculen notas, consulten horarios y entregas, guarden apuntes/PDFs y respalden su semestre sin depender de internet.
+
+## Stack Técnico (Simple y Rápido)
+- HTML, CSS (tema oscuro/claro con variables CSS para 4-5 paletas) y JavaScript modular (Vanilla JS).
+- Persistencia local: `localStorage` (estado/configuración/cálculos) + `IndexedDB` (archivos/PDFs ligeros si aplica) + Exportar/Importar JSON.
+- Diseño: Mobile-first (360px - 430px), navegación inferior con 3 pestañas, botones grandes y uso con una mano.
+
+## Navegación Principal (3 Pestañas)
+1. **Hoy:**
+   - Horario de la semana.
+   - Entregas de los próximos 7 días.
+   - Bloque de **Enfoque Inmediato** + acceso rápido a **Modo Supervivencia** (checklist + apuntes del próximo parcial).
+2. **Materias:**
+   - Lista de materias en tarjetas.
+   - Detalle de materia: notas, calculadora automática de promedio/nota necesaria, apuntes, enlaces y PDFs/investigaciones.
+3. **Resumen / Semestre:**
+   - Dashboard global del semestre.
+   - Perfil / Nombre del estudiante.
+   - Temas visuales (modo claro/oscuro + 4-5 colores de acento).
+   - Respaldo: Exportar / Importar JSON.
+   - Espacios preparados (placeholders/UI) para V2: **Escáner del plan de evaluación** y **Código de activación**.
+
+## Alcance del MVP (Fecha límite: 15 de enero de 2027)
+- Incluir las 3 pestañas, horario semanal, entregas a 7 días, calculadora automática, apuntes/PDFs ligeros, Modo Supervivencia, temas/colores, funcionamiento offline y Exportar/Importar JSON.
+- NO implementar OCR real de PDFs/fotos ni validación backend de códigos de activación en V1 (dejar solo la estructura/UI marcada como "Próximamente").
+
+## Reglas para el Agente
+- Mantener el código modular y fácil de probar en navegador.
+- Respetar el esquema de datos al migrar desde versiones anteriores (hacer migración segura en `localStorage` si hay datos viejos).
+- Al terminar cada cambio, indicar qué archivos se crearon/editaron y cómo probarlo en móvil/navegador.
