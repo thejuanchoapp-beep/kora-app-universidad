@@ -52,13 +52,11 @@ jobs:
           }
           EOF
 
-      - name: Init TWA workspace (non-interactive)
+      - name: Init TWA workspace (direct manifest)
         run: |
           mkdir -p /tmp/twa
           cd /tmp/twa
-          yes "" | bubblewrap init --manifest="https://thejuanchoapp-beep.github.io/kora-app-universidad/manifest.json" || true
-          if [ ! -f /tmp/twa/twa-manifest.json ]; then
-            cat > /tmp/twa/twa-manifest.json <<EOF
+          cat > /tmp/twa/twa-manifest.json <<EOF
           {
             "packageId": "io.github.thejuanchoapp_beep.kora_app_universidad",
             "host": "thejuanchoapp-beep.github.io",
@@ -79,8 +77,7 @@ jobs:
             "appVersionCode": 1
           }
           EOF
-            bubblewrap update --skipPwaValidation
-          fi
+          bubblewrap update --skipPwaValidation
 
       - name: Build APK
         env:
@@ -91,8 +88,7 @@ jobs:
           KEY_PASS: ${{ secrets.KORA_KEY_PASS }}
         run: |
           cd /tmp/twa
-          bubblewrap build \
-            --skipPwaValidation
+          bubblewrap build --skipPwaValidation
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
