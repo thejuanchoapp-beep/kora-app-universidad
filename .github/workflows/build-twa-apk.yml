@@ -1,4 +1,4 @@
-﻿name: Build Kora TWA APK
+﻿name: Build Kora Capacitor APK
 
 on:
   workflow_dispatch:
@@ -6,6 +6,9 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+
     steps:
       - name: Checkout repo
         uses: actions/checkout@v4
@@ -13,104 +16,36 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: "22"
+          node-version: '20'
 
-      - name: Setup Java 17
+      - name: Setup Java 21
         uses: actions/setup-java@v4
         with:
-          distribution: "temurin"
-          java-version: "17"
+          distribution: 'temurin'
+          java-version: '21'
 
-      - name: Install Bubblewrap
-        run: npm install -g @bubblewrap/cli
-
-      - name: Decode keystore from GitHub Secret
-        env:
-          KEYSTORE_B64: ${{ secrets.KORA_KEYSTORE_B64 }}
+      - name: Prepare web folder
         run: |
-          mkdir -p /tmp/keys
-          echo "$KEYSTORE_B64" | base64 -d > /tmp/keys/kora-release.keystore
+          mkdir -p build-app/www
+          cp index.html styles.css manifest.json sw.js icon-192.png icon-512.png build-app/www/ 2>/dev/null || true
+          cp -r assets js build-app/www/ 2>/dev/null || true
 
-      - name: Prepare Android SDK & Bubblewrap config
+      - name: Initialize Capacitor Android
+        working-directory: build-app
         run: |
-          set -e
-          SDK_DIR="/opt/android-sdk"
-          mkdir -p "$SDK_DIR/cmdline-tools"
-          if [ ! -d "$SDK_DIR/cmdline-tools/latest" ]; then
-            curl -fsSL https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o /tmp/cmdtools.zip
-            unzip -q /tmp/cmdtools.zip -d /tmp/cmdtools
-            mv /tmp/cmdtools/cmdline-tools "$SDK_DIR/cmdline-tools/latest"
-          fi
+          npm init -y
+          npm install @capacitor/core @capacitor/cli @capacitor/android
+          npx cap init Kora io.github.thejuanchoapp_beep.kora_app_universidad --web-dir www
+          npx cap add android
 
-          yes | "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_DIR" \
-            "platform-tools" "platforms;android-34" "build-tools;34.0.0"
-
-          echo "ANDROID_HOME=$SDK_DIR" >> "$GITHUB_ENV"
-          echo "ANDROID_SDK_ROOT=$SDK_DIR" >> "$GITHUB_ENV"
-          echo "$SDK_DIR/platform-tools" >> "$GITHUB_PATH"
-          echo "$SDK_DIR/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
-
-          mkdir -p "$HOME/.bubblewrap"
-          node -e '
-            const fs = require("fs");
-            const cfg = {
-              jdkPath: process.env.JAVA_HOME,
-              androidSdkPath: "/opt/android-sdk"
-            };
-            fs.writeFileSync(process.env.HOME + "/.bubblewrap/config.json", JSON.stringify(cfg, null, 2));
-          '
-          cat "$HOME/.bubblewrap/config.json"
-          ls -la "$SDK_DIR" "$SDK_DIR/platforms" "$SDK_DIR/build-tools"
-
-      - name: Init TWA workspace (non-interactive update)
+      - name: Build Debug APK
+        working-directory: build-app/android
         run: |
-          set -e
-          mkdir -p /tmp/twa
-          cat > /tmp/twa/twa-manifest.json <<'EOF'
-          {
-            "packageId": "io.github.thejuanchoapp_beep.kora_app_universidad",
-            "host": "thejuanchoapp-beep.github.io",
-            "name": "Kora",
-            "launcherName": "Kora",
-            "display": "standalone",
-            "themeColor": "#0F172A",
-            "navigationColor": "#0F172A",
-            "backgroundColor": "#0F172A",
-            "startUrl": "/kora-app-universidad/",
-            "iconUrl": "https://thejuanchoapp-beep.github.io/kora-app-universidad/icon-512.png",
-            "maskableIconUrl": "https://thejuanchoapp-beep.github.io/kora-app-universidad/icon-512.png",
-            "signingKey": {
-              "path": "/tmp/keys/kora-release.keystore",
-              "alias": "kora-release"
-            },
-            "appVersionName": "1.0.0",
-            "appVersionCode": 1
-          }
-          EOF
-          cd /tmp/twa
-          printf "1.0.0\n1\n" | bubblewrap update --skipPwaValidation --appVersionName="1.0.0" --appVersionCode=1 || \
-            printf "1.0.0\n1\n" | bubblewrap update --skipPwaValidation
-
-      - name: Build APK
-        env:
-          KS_PASS: ${{ secrets.KORA_KEYSTORE_PASS }}
-          KEY_ALIAS: ${{ secrets.KORA_KEY_ALIAS }}
-          KEY_PASS: ${{ secrets.KORA_KEY_PASS }}
-        run: |
-          set -e
-          cd /tmp/twa
-          cat > /tmp/twa/gradle.properties <<EOF
-          org.gradle.jvmargs=-Xmx2048m
-          EOF
-          printf "%s\n%s\n" "$KS_PASS" "$KEY_PASS" | bubblewrap build --skipPwaValidation
-          ls -la /tmp/twa
-          find /tmp/twa -maxdepth 6 -name "*.apk" -o -name "*.aab"
+          chmod +x gradlew
+          ./gradlew assembleDebug
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: kora-twa-apk
-          path: |
-            /tmp/twa/app-release-signed.apk
-            /tmp/twa/**/outputs/apk/release/*.apk
-          if-no-files-found: error
+          path: build-app/android/app/build/outputs/apk/debug/app-debug.apk
