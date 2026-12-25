@@ -13,3 +13,5 @@ tmp_*
 
 twa-artifact/
 js/*.bak.js
+
+*.bak.js

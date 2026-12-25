@@ -194,3 +194,4 @@ export async function cerrarSesionSupabase() {
   return { ok: !error, error: error?.message || null };
 }
 
+
