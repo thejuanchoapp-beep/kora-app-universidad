@@ -33,30 +33,40 @@ jobs:
 
       - name: Prepare Android SDK & Bubblewrap config
         run: |
-          export ANDROID_SDK_ROOT=/opt/android-sdk
-          export ANDROID_HOME=/opt/android-sdk
-          mkdir -p "$ANDROID_SDK_ROOT/cmdline-tools"
-          if [ ! -d "$ANDROID_SDK_ROOT/cmdline-tools/latest" ]; then
+          set -e
+          SDK_DIR="/opt/android-sdk"
+          mkdir -p "$SDK_DIR/cmdline-tools"
+          if [ ! -d "$SDK_DIR/cmdline-tools/latest" ]; then
             curl -fsSL https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o /tmp/cmdtools.zip
             unzip -q /tmp/cmdtools.zip -d /tmp/cmdtools
-            mv /tmp/cmdtools/cmdline-tools "$ANDROID_SDK_ROOT/cmdline-tools/latest"
+            mv /tmp/cmdtools/cmdline-tools "$SDK_DIR/cmdline-tools/latest"
           fi
-          yes | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_SDK_ROOT" \
+
+          yes | "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_DIR" \
             "platform-tools" "platforms;android-34" "build-tools;34.0.0"
 
+          echo "ANDROID_HOME=$SDK_DIR" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_DIR" >> "$GITHUB_ENV"
+          echo "$SDK_DIR/platform-tools" >> "$GITHUB_PATH"
+          echo "$SDK_DIR/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+
           mkdir -p "$HOME/.bubblewrap"
-          cat > "$HOME/.bubblewrap/config.json" <<EOF
-          {
-            "jdkPath": "$JAVA_HOME",
-            "androidSdkPath": "$ANDROID_SDK_ROOT"
-          }
-          EOF
+          node -e '
+            const fs = require("fs");
+            const cfg = {
+              jdkPath: process.env.JAVA_HOME,
+              androidSdkPath: "/opt/android-sdk"
+            };
+            fs.writeFileSync(process.env.HOME + "/.bubblewrap/config.json", JSON.stringify(cfg, null, 2));
+          '
+          cat "$HOME/.bubblewrap/config.json"
+          ls -la "$SDK_DIR" "$SDK_DIR/platforms" "$SDK_DIR/build-tools"
 
       - name: Init TWA workspace (non-interactive update)
         run: |
+          set -e
           mkdir -p /tmp/twa
-          cd /tmp/twa
-          cat > /tmp/twa/twa-manifest.json <<EOF
+          cat > /tmp/twa/twa-manifest.json <<'EOF'
           {
             "packageId": "io.github.thejuanchoapp_beep.kora_app_universidad",
             "host": "thejuanchoapp-beep.github.io",
@@ -77,22 +87,30 @@ jobs:
             "appVersionCode": 1
           }
           EOF
+          cd /tmp/twa
           printf "1.0.0\n1\n" | bubblewrap update --skipPwaValidation --appVersionName="1.0.0" --appVersionCode=1 || \
             printf "1.0.0\n1\n" | bubblewrap update --skipPwaValidation
 
       - name: Build APK
         env:
-          JAVA_HOME: ${{ env.JAVA_HOME }}
-          ANDROID_HOME: /opt/android-sdk
           KS_PASS: ${{ secrets.KORA_KEYSTORE_PASS }}
           KEY_ALIAS: ${{ secrets.KORA_KEY_ALIAS }}
           KEY_PASS: ${{ secrets.KORA_KEY_PASS }}
         run: |
+          set -e
           cd /tmp/twa
+          cat > /tmp/twa/gradle.properties <<EOF
+          org.gradle.jvmargs=-Xmx2048m
+          EOF
           printf "%s\n%s\n" "$KS_PASS" "$KEY_PASS" | bubblewrap build --skipPwaValidation
+          ls -la /tmp/twa
+          find /tmp/twa -maxdepth 6 -name "*.apk" -o -name "*.aab"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: kora-twa-apk
-          path: /tmp/twa/app-release-signed.apk
+          path: |
+            /tmp/twa/app-release-signed.apk
+            /tmp/twa/**/outputs/apk/release/*.apk
+          if-no-files-found: error
