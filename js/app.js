@@ -5022,28 +5022,32 @@ function normalizeTime(t) {
     if (value.version !== undefined && !Number.isFinite(Number(value.version))) return false;
     return true;
   }
-  async function applyCloudBackup(data) {
-    const payload = normalizeCloudData(data);
-    if (!payload) { showCloudBackupError("El respaldo recibido no es válido."); return false; }
-    const payloadBytes = typeof Blob !== "undefined" ? new Blob([payload]).size : payload.length;
-    if (payloadBytes > CLOUD_BACKUP_MAX_BYTES) { showCloudBackupError("El respaldo supera el límite permitido."); return false; }
-    let parsed = null;
-    try { parsed = JSON.parse(payload); } catch (e) { parsed = null; }
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) { showCloudBackupError("El respaldo recibido no es válido."); return false; }
-    let clean = null;
-    try { clean = stripUnsafeBackupKeys(parsed); } catch (e) { showCloudBackupError("El respaldo recibido no es válido."); return false; }
-    if (!isValidBackupState(clean)) { showCloudBackupError("El respaldo recibido no es válido."); return false; }
-    const safePayload = JSON.stringify(clean);
-    try { localStorage.setItem(STORAGE_KEY, safePayload); } catch (e) {
-      showCloudBackupError("No se pudo guardar el respaldo en este dispositivo.");
-      return false;
+    async function applyCloudBackup(data) {
+      const payload = normalizeCloudData(data);
+      if (!payload) { showCloudBackupError("Respaldo no válido: normalizeCloudData devolvió vacío."); return false; }
+      const payloadBytes = typeof Blob !== "undefined" ? new Blob([payload]).size : payload.length;
+      if (payloadBytes > CLOUD_BACKUP_MAX_BYTES) { showCloudBackupError("El respaldo supera el límite permitido."); return false; }
+      let parsed = null;
+      try { parsed = JSON.parse(payload); } catch (e) { parsed = null; }
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) { showCloudBackupError("Respaldo no válido: JSON.parse falló o no es objeto."); return false; }
+      let clean = null;
+      try { clean = stripUnsafeBackupKeys(parsed); } catch (e) { showCloudBackupError("Respaldo no válido: stripUnsafeBackupKeys falló."); return false; }
+      if (!isValidBackupState(clean)) {
+        const keys = Object.keys(clean || {}).join(",") || "sin-claves";
+        const subjInfo = Array.isArray(clean && clean.subjects) ? ("len=" + clean.subjects.length) : typeof (clean && clean.subjects);
+        showCloudBackupError("Respaldo no válido: esquema (" + keys + " | subjects:" + subjInfo + ").");
+        return false;
+      }
+      const safePayload = JSON.stringify(clean);
+      try { localStorage.setItem(STORAGE_KEY, safePayload); } catch (e) {
+        showCloudBackupError("No se pudo guardar el respaldo en este dispositivo.");
+        return false;
+      }
+      try { await saveState(clean); } catch (e) { console.warn("No se pudo sincronizar el respaldo restaurado."); }
+      toast("Respaldo restaurado. Recargando…", "success");
+      setTimeout(() => { try { location.reload(); } catch (e) { /* sin recarga */ } }, 350);
+      return true;
     }
-    // Refleja el respaldo en la capa de persistencia existente (IDB + espejo), sin tocar storage.js/db.js.
-    try { await saveState(clean); } catch (e) { console.warn("No se pudo sincronizar el respaldo restaurado."); }
-    toast("Respaldo restaurado. Recargando…", "success");
-    setTimeout(() => { try { location.reload(); } catch (e) { /* sin recarga */ } }, 350);
-    return true;
-  }
   async function handleCloudBackupLoad() {
     showCloudBackupError("");
     const session = await getCloudSession();
