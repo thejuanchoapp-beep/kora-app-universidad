@@ -17,7 +17,7 @@ const PRECACHE_URLS = [
   "./js/auth.js",
   "./js/utils.js",
   "./js/storage.js",
-  "./js/db.js",\r\n  "./js/cloud-backup.js"
+  "./js/cloud-backup.js",
 ];
 
 const OFFLINE_INDEX = "./index.html";
