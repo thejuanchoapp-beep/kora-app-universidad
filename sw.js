@@ -1,9 +1,9 @@
-﻿/* Cursia - Service Worker
+/* Cursia - Service Worker
  * HTML, manifest, JS y CSS: network-first para reflejar rápido los cambios en GitHub Pages.
  * Íconos y demás assets del shell: cache-first con fallback a red.
  */
 // Punto de versión del shell: cambia CACHE_VERSION al actualizar el shell.
-const CACHE_VERSION = 11;
+const CACHE_VERSION = 12;
 const CACHE_NAME = `cursia-shell-v${CACHE_VERSION}`;
 const PRECACHE_URLS = [
   "./",
@@ -17,7 +17,7 @@ const PRECACHE_URLS = [
   "./js/auth.js",
   "./js/utils.js",
   "./js/storage.js",
-  "./js/db.js"
+  "./js/db.js",\r\n  "./js/cloud-backup.js"
 ];
 
 const OFFLINE_INDEX = "./index.html";
