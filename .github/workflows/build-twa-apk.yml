@@ -52,7 +52,7 @@ jobs:
           }
           EOF
 
-      - name: Init TWA workspace (direct manifest)
+      - name: Init TWA workspace (non-interactive update)
         run: |
           mkdir -p /tmp/twa
           cd /tmp/twa
@@ -77,7 +77,8 @@ jobs:
             "appVersionCode": 1
           }
           EOF
-          bubblewrap update --skipPwaValidation
+          printf "1.0.0\n1\n" | bubblewrap update --skipPwaValidation --appVersionName="1.0.0" --appVersionCode=1 || \
+            printf "1.0.0\n1\n" | bubblewrap update --skipPwaValidation
 
       - name: Build APK
         env:
@@ -88,7 +89,7 @@ jobs:
           KEY_PASS: ${{ secrets.KORA_KEY_PASS }}
         run: |
           cd /tmp/twa
-          bubblewrap build --skipPwaValidation
+          printf "%s\n%s\n" "$KS_PASS" "$KEY_PASS" | bubblewrap build --skipPwaValidation
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
