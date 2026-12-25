@@ -1,0 +1,57 @@
+﻿name: Build Kora TWA APK
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+
+      - name: Install Bubblewrap
+        run: npm install -g @bubblewrap/cli
+
+      - name: Decode keystore from GitHub Secret
+        env:
+          KEYSTORE_B64: ${{ secrets.KORA_KEYSTORE_B64 }}
+        run: |
+          mkdir -p /tmp/keys
+          echo "$KEYSTORE_B64" | base64 -d > /tmp/keys/kora-release.keystore
+
+      - name: Init TWA workspace
+        run: |
+          mkdir -p /tmp/twa
+          cd /tmp/twa
+          bubblewrap init --manifest="https://thejuanchoapp-beep.github.io/kora-app-universidad/manifest.json"
+
+      - name: Build APK
+        env:
+          KS_PASS: ${{ secrets.KORA_KEYSTORE_PASS }}
+          KEY_ALIAS: ${{ secrets.KORA_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.KORA_KEY_PASS }}
+        run: |
+          cd /tmp/twa
+          bubblewrap build \
+            --keystore=/tmp/keys/kora-release.keystore \
+            --keystorePassword="$KS_PASS" \
+            --alias="$KEY_ALIAS" \
+            --keyPassword="$KEY_PASS"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: kora-twa-apk
+          path: /tmp/twa/app-release-signed.apk
