@@ -1,197 +1,68 @@
-﻿import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+﻿export const KORA_AUTH_URL = "https://kora-auth-admi.thejuanchoapp.workers.dev";
+export const KORA_TOKEN_KEY = "kora_kv_token";
+const DEVICE_KEY = "kora_device_id";
 
-export const SUPABASE_URL = 'https://eghlrevvvfekabhnphyr.supabase.co';
-export const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_C8tFiT5PFEiOpQeOEx4pqA_HdQ78ToC';
-export const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
-// Cursia - Capa de acceso (usuario + contraseña/código).
-// No contiene usuarios, contraseñas ni claves: el endpoint lo configura el despliegue.
-// Este módulo usa localStorage propio y no toca js/storage.js ni js/db.js.
-
-const DEVICE_KEY = "cursia.auth.device.v1";
-const SESSION_KEY = "cursia.auth.session.v1";
-const DEVICE_ID_RE = /^[A-Za-z0-9._:-]{8,120}$/;
-const SESSION_DAYS_DEV = 1;
-const SESSION_DAYS_DEFAULT = 30;
-
-function safeGet(key) {
-  try { return localStorage.getItem(key); } catch (e) { return null; }
-}
-function safeSet(key, value) {
-  try { localStorage.setItem(key, value); return true; } catch (e) { return false; }
-}
-function safeRemove(key) {
-  try { localStorage.removeItem(key); return true; } catch (e) { return false; }
-}
-
-function randomFallback() {
-  try {
-    const bytes = new Uint8Array(16);
-    crypto.getRandomValues(bytes);
-    return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
-  } catch (e) {
-    return "dev_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 10);
+export async function loginConUsuario(username, password) {
+  const res = await fetch(`${KORA_AUTH_URL}/api/kv/login`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ username, password }),
+  });
+  const data = await res.json();
+  if (!res.ok || !data.ok) {
+    throw new Error(data.error || "Error al iniciar sesión");
   }
+  localStorage.setItem(KORA_TOKEN_KEY, data.token);
+  return data;
 }
 
-// ID único por dispositivo, persistido localmente.
+export async function obtenerSesionKV() {
+  const token = localStorage.getItem(KORA_TOKEN_KEY);
+  if (!token) return null;
+
+  const res = await fetch(`${KORA_AUTH_URL}/api/kv/me`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) {
+    localStorage.removeItem(KORA_TOKEN_KEY);
+    return null;
+  }
+  return res.json();
+}
+
+export function cerrarSesionKV() {
+  localStorage.removeItem(KORA_TOKEN_KEY);
+}
+
+// --- Compatibilidad con js/app.js ---
+
+export async function login(username, password) {
+  return loginConUsuario(username, password);
+}
+
+export async function getActiveSession() {
+  return obtenerSesionKV();
+}
+
+export function clearSession() {
+  cerrarSesionKV();
+}
+
 export function getDeviceId() {
-  const existing = safeGet(DEVICE_KEY);
-  if (existing && DEVICE_ID_RE.test(existing)) return existing;
-  let id = "";
-  try {
-    if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") id = crypto.randomUUID();
-  } catch (e) { /* fallback abajo */ }
-  if (!id) id = randomFallback();
-  id = id.slice(0, 120);
-  safeSet(DEVICE_KEY, id);
+  let id = localStorage.getItem(DEVICE_KEY);
+  if (!id) {
+    id = (crypto && crypto.randomUUID)
+      ? crypto.randomUUID()
+      : `dev-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    localStorage.setItem(DEVICE_KEY, id);
+  }
   return id;
 }
 
-// Texto seguro para insertar en el DOM (siempre vía textContent).
-export function sanitizeServerText(value, maxLength = 200) {
-  if (typeof value !== "string") return "";
-  return value
-    .replace(/[\u0000-\u001F\u007F-\u009F\u202A-\u202E\u2066-\u2069]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, maxLength);
-}
-
-export function normalizeUsername(value) {
-  return String(value || "").trim().toLowerCase().slice(0, 60);
-}
-
-export function normalizePassword(value) {
-  return String(value || "").trim();
-}
-
-export function getAuthEndpoint() {
-  const raw = typeof window !== "undefined" ? window.CURSIA_AUTH_ENDPOINT : "";
-  if (typeof raw !== "string") return "";
-  const value = raw.trim();
-  return /^https?:\/\/[^\s]+$/i.test(value) ? value : "";
-}
-
 export function isDevBypass() {
-  return typeof window !== "undefined" && window.CURSIA_AUTH_DEV_BYPASS === true;
+  return false;
 }
 
-function normalizeExpiry(value) {
-  if (typeof value === "number" && Number.isFinite(value)) {
-    const ms = value < 1e12 ? value * 1000 : value; // segundos o milisegundos
-    const d = new Date(ms);
-    return Number.isNaN(d.getTime()) ? "" : d.toISOString();
-  }
-  if (typeof value === "string" && value.trim()) {
-    const d = new Date(value);
-    return Number.isNaN(d.getTime()) ? "" : d.toISOString();
-  }
-  return "";
+export function sanitizeServerText(text) {
+  return String(text || "").trim();
 }
-
-// Sesión guardada (siempre saneada: nunca se confía en localStorage).
-export function readSession() {
-  const raw = safeGet(SESSION_KEY);
-  if (!raw) return null;
-  try {
-    const parsed = JSON.parse(raw);
-    if (!parsed || typeof parsed !== "object") return null;
-    const username = normalizeUsername(parsed.username);
-    const deviceId = typeof parsed.deviceId === "string" ? parsed.deviceId : "";
-    const token = typeof parsed.token === "string" ? parsed.token.slice(0, 512) : "";
-    const expiresAt = normalizeExpiry(parsed.expiresAt);
-    if (!username || !deviceId || !token || !expiresAt) return null;
-    return { username, deviceId, token, expiresAt };
-  } catch (e) {
-    return null;
-  }
-}
-
-export function isSessionValid(session) {
-  if (!session) return false;
-  if (session.deviceId !== getDeviceId()) return false;
-  const ts = Date.parse(session.expiresAt);
-  return Number.isFinite(ts) && ts > Date.now();
-}
-
-// Sesión válida en este dispositivo (desbloqueo offline, sin red).
-export function getActiveSession() {
-  const session = readSession();
-  return isSessionValid(session) ? session : null;
-}
-
-export function saveSession(session) {
-  return safeSet(SESSION_KEY, JSON.stringify(session));
-}
-
-// Solo limpia la sesión de acceso; nunca toca materias, notas ni ajustes.
-export function clearSession() {
-  return safeRemove(SESSION_KEY);
-}
-
-export async function login(username, password) {
-  const email = String(username || '').trim().toLowerCase();
-  const pass = String(password || '');
-
-  if (!email || !pass) {
-    return { ok: false, error: 'Ingresa correo y contraseña.' };
-  }
-
-  const { data, error } = await supabase.auth.signInWithPassword({ email, password: pass });
-  if (error) {
-    return { ok: false, error: error.message || 'Credenciales inválidas.' };
-  }
-
-  const session = {
-    username: data.user?.email || email,
-    deviceId: typeof getDeviceId === 'function' ? getDeviceId() : '',
-    token: data.session?.access_token || '',
-    expiresAt: data.session?.expires_at
-      ? data.session.expires_at * 1000
-      : Date.now() + 3600 * 1000
-  };
-
-  if (typeof saveSession === 'function') {
-    saveSession(session);
-  }
-
-  return { ok: true, session, user: data.user };
-}
-
-
-
-export async function registrarEstudiante({ email, password, nombre = '', matricula = '' }) {
-  const cleanEmail = String(email || '').trim().toLowerCase();
-  const { data, error } = await supabase.auth.signUp({
-    email: cleanEmail,
-    password,
-    options: {
-      data: { nombre: String(nombre || '').trim(), matricula: String(matricula || '').trim() }
-    }
-  });
-
-  if (error) return { ok: false, error: error.message };
-
-  const sessionObj = data.session
-    ? {
-        username: cleanEmail,
-        deviceId: typeof getDeviceId === 'function' ? getDeviceId() : '',
-        token: data.session.access_token,
-        expiresAt: data.session.expires_at ? data.session.expires_at * 1000 : Date.now() + 3600 * 1000
-      }
-    : null;
-
-  if (sessionObj && typeof saveSession === 'function') {
-    saveSession(sessionObj);
-  }
-
-  return { ok: true, user: data.user, session: sessionObj };
-}
-
-export async function cerrarSesionSupabase() {
-  const { error } = await supabase.auth.signOut();
-  if (typeof clearSession === 'function') clearSession();
-  return { ok: !error, error: error?.message || null };
-}
-
-

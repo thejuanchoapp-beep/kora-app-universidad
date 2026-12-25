@@ -1,11 +1,7 @@
 ﻿<!DOCTYPE html>
 <html lang="es">
 <head>
-  <meta
-    http-equiv="Content-Security-Policy"
-    content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self';"
-  />
-  <meta charset="utf-8">
+    <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#1E40AF">
   <meta name="description" content="Kora - Tu semestre, bajo control">
@@ -28,6 +24,7 @@
     @keyframes cursiaSplashOut{0%,28%{opacity:1;visibility:visible}100%{opacity:0;visibility:hidden}}
     @media (prefers-reduced-motion: reduce){.splash-overlay{display:none;animation:none}}
   </style>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' https://kora-auth-admi.thejuanchoapp.workers.dev; object-src 'none'; base-uri 'self'; form-action 'self';">
 </head>
 <body>
   <div class="splash-overlay" id="splashOverlay" aria-hidden="true">
@@ -148,11 +145,7 @@
 
   <div class="app-shell">
     <header class="topbar">
-  <meta
-    http-equiv="Content-Security-Policy"
-    content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self';"
-  />
-      <div class="topbar-inner">
+        <div class="topbar-inner">
         <button class="topbar-avatar-btn" id="brandHome" aria-label="Ir a Hoy / perfil" title="Perfil">
           <span class="brand-avatar" id="brandAvatar" aria-hidden="true">
             <span class="brand-avatar-fallback" id="brandAvatarFallback">U</span>
