@@ -5061,7 +5061,7 @@ function normalizeTime(t) {
             writeCloudBackupLast(iso);
             renderCloudBackupMeta(iso);
           }
-          await applyCloudBackup(data.data);
+          await applyCloudBackup(data && (data.data !== undefined ? data.data : (data.backup !== undefined ? data.backup : data)));
         } catch (e) {
           showCloudBackupError((e && e.message) || "No se pudo restaurar el respaldo.");
         } finally {
