@@ -993,9 +993,9 @@ import { getActiveSession, getDeviceId, login, clearSession, isDevBypass, saniti
 
 
   // -------------------- Acceso (usuario + contraseña) --------------------
-  function initAuthGate() {
+  async function initAuthGate() {
     getDeviceId(); // asegura un ID persistente por dispositivo
-    const session = getActiveSession();
+    const session = await getActiveSession();
     renderAuthLicense();
     if (session) { hideAuthScreen(); return true; }
     showAuthScreen();
@@ -1024,8 +1024,8 @@ import { getActiveSession, getDeviceId, login, clearSession, isDevBypass, saniti
     if (dom.authError) dom.authError.textContent = "";
   }
 
-  function renderAuthLicense() {
-    const session = getActiveSession();
+  async function renderAuthLicense() {
+    const session = await getActiveSession();
     if (dom.authLicenseUser) dom.authLicenseUser.textContent = session ? session.username : "Sin sesión";
     if (dom.authLogoutBtn) dom.authLogoutBtn.hidden = !session;
   }
@@ -4915,8 +4915,8 @@ function normalizeTime(t) {
     if (!/^https?:\/\/[^\s]+$/i.test(base)) return "";
     return base + path;
   }
-  function getCloudSession() {
-    const session = getActiveSession();
+  async function getCloudSession() {
+    const session = await getActiveSession();
     if (!session) return null;
     return { username: session.username, deviceId: session.deviceId };
   }
@@ -4960,7 +4960,7 @@ function normalizeTime(t) {
   }
   async function handleCloudBackupSave() {
     showCloudBackupError("");
-    const session = getCloudSession();
+    const session = await getCloudSession();
     if (!session) { showCloudBackupError("Inicia sesión para usar el respaldo en la nube."); return; }
     let raw = null;
     try { raw = localStorage.getItem(STORAGE_KEY); } catch (e) { raw = null; }
@@ -5044,9 +5044,9 @@ function normalizeTime(t) {
     setTimeout(() => { try { location.reload(); } catch (e) { /* sin recarga */ } }, 350);
     return true;
   }
-  function handleCloudBackupLoad() {
+  async function handleCloudBackupLoad() {
     showCloudBackupError("");
-    const session = getCloudSession();
+    const session = await getCloudSession();
     if (!session) { showCloudBackupError("Inicia sesión para usar el respaldo en la nube."); return; }
     showConfirm({
       title: "Restaurar respaldo",
@@ -6165,7 +6165,7 @@ function normalizeTime(t) {
       try { bindGlobalButtonPop(); } catch (e) { console.error("bindGlobalButtonPop error:", e); }
       try { render(); } catch (e) { console.error("render error:", e); }
       let authUnlocked = true;
-      try { authUnlocked = initAuthGate(); } catch (e) { console.error("initAuthGate error:", e); }
+      try { authUnlocked = await initAuthGate(); } catch (e) { console.error("initAuthGate error:", e); }
       try { if (authUnlocked && !state.settings.onboardingDone) openOnboarding(0); } catch (e) { console.error("openOnboarding error:", e); }
       try { registerServiceWorker(); } catch (e) { console.error("registerServiceWorker error:", e); }
     } catch (e) {
