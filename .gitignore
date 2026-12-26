@@ -26,3 +26,4 @@ mobile-preview-iphone-17.png
 _backups/
 twa-build/
 *.bak
+capacitor.config.json
