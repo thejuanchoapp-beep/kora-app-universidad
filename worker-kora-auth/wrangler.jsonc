@@ -1,0 +1,12 @@
+{
+	"name": "kora-auth",
+	"main": "src/worker.js",
+	"compatibility_date": "2026-01-01",
+	"kv_namespaces": [
+		{
+			"binding": "KORA_KV",
+			"id": "8bf052e6956d4f5bbc6c88bdd213a42c",
+			"remote": true
+		}
+	]
+}

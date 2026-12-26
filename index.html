@@ -1119,7 +1119,11 @@
     window.CURSIA_AUTH_ENDPOINT = "https://kora-auth.thejuanchoapp.workers.dev";
     window.CURSIA_AUTH_DEV_BYPASS = false;
   </script>
-  <script type="module" src="js/app.js"></script>
+  <script>window.KORA_AUTH_URL = "https://kora-auth.thejuanchoapp.workers.dev";</script>
+<script src="js/auth-client.js"></script>
+  <script src="js/auth-modal.js"></script>
+<script src="js/cloud-sync.js"></script>
+<script type="module" src="js/app.js"></script>
   <script>
     // PWA: registra el Service Worker solo en http/https (nunca en file://).
     if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
@@ -1130,10 +1134,10 @@
       });
     }
   </script>
-  <script type="module" src="./js/cloud-backup.js"></script>
-  <script src="js/auth-invite.js"></script>
-  <script src="js/invite-ui.js"></script>
+  <!-- auth-invite.js desactivado -->
+  <!-- invite-ui.js desactivado -->
 </body>
 </html>
+
 
 

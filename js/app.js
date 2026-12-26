@@ -2900,7 +2900,7 @@ import { getActiveSession, getDeviceId, login, clearSession, isDevBypass, saniti
     if (dom.attendanceDisplaySelect) dom.attendanceDisplaySelect.value = displayPrefs.attendance;
     renderSwCacheInfo();
     renderAuthLicense();
-    renderCloudBackupMeta();
+    (typeof renderCloudBackupMeta === "function" ? renderCloudBackupMeta : () => {})();
     const subjects = state.subjects || [];
     dom.sumSubjects.textContent = String(subjects.length);
 
@@ -4897,180 +4897,95 @@ function normalizeTime(t) {
     } catch (e) { return ""; }
   }
   function writeCloudBackupLast(iso) {
-    try { localStorage.setItem(CLOUD_BACKUP_LAST_KEY, iso); } catch (e) { /* sin almacenamiento */ }
-  }
-  function renderCloudBackupMeta(updatedAt) {
-    if (!dom.cloudBackupMeta) return;
-    const iso = updatedAt || readCloudBackupLast();
-    if (!iso) { dom.cloudBackupMeta.textContent = "Último respaldo: --"; return; }
-    const parsed = new Date(iso);
-    if (Number.isNaN(parsed.getTime())) { dom.cloudBackupMeta.textContent = "Último respaldo: --"; return; }
-    const time = parsed.toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit" });
-    dom.cloudBackupMeta.textContent = `Último respaldo: ${formatDateShort(iso.slice(0, 10))} · ${time}`;
-  }
-  function cloudBackupUrl(path) {
-    const base = typeof window !== "undefined" && typeof window.CURSIA_AUTH_ENDPOINT === "string"
-      ? window.CURSIA_AUTH_ENDPOINT.trim().replace(/\/+$/, "")
-      : "";
-    if (!/^https?:\/\/[^\s]+$/i.test(base)) return "";
-    return base + path;
-  }
-  async function getCloudSession() {
-    const session = await getActiveSession();
-    if (!session) return null;
-    return { username: session.username, deviceId: session.deviceId };
-  }
-  function setCloudBackupBusy(kind) {
-    const busy = !!kind;
-    if (dom.cloudBackupSaveBtn) {
-      dom.cloudBackupSaveBtn.disabled = busy;
-      dom.cloudBackupSaveBtn.textContent = kind === "save" ? "Guardando…" : "Guardar respaldo";
+  const value = iso || new Date().toISOString();
+  try {
+    if (typeof CLOUD_BACKUP_LAST_KEY === "string") {
+      localStorage.setItem(CLOUD_BACKUP_LAST_KEY, value);
+    } else {
+      localStorage.setItem("kora_cloud_backup_last", value);
     }
-    if (dom.cloudBackupLoadBtn) {
-      dom.cloudBackupLoadBtn.disabled = busy;
-      dom.cloudBackupLoadBtn.textContent = kind === "load" ? "Restaurando…" : "Restaurar respaldo";
-    }
-  }
-  function showCloudBackupError(message) {
-    if (dom.cloudBackupError) dom.cloudBackupError.textContent = sanitizeServerText(message, 200);
-  }
-async function postCloudBackup(path, payload) {
-  const isSave = String(path || "").includes("/save") || payload?.action === "save";
-  const deviceId = payload?.deviceId || window.KoraCloudBackup?.getKoraDeviceId?.() || "default";
-  if (window.KoraCloudBackup) {
-    return isSave
-      ? await window.KoraCloudBackup.guardarRespaldoNube(payload?.data)
-      : await window.KoraCloudBackup.restaurarRespaldoNube();
-  }
-  const token = localStorage.getItem("kora_kv_token") || localStorage.getItem("kora_token") || localStorage.getItem("auth_token") || localStorage.getItem("token") || "";
-  if (!token) throw new Error("Sesión no iniciada (falta token)");
-  const url = cloudBackupUrl(path) || "https://kora-auth-admi.thejuanchoapp.workers.dev/api/kv/backup";
-  const response = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
-    body: JSON.stringify({ action: isSave ? "save" : "load", deviceId, ...(isSave ? { data: payload?.data } : {}) })
-  });
-  const json = await response.json().catch(() => ({}));
-  if (!response.ok || json?.ok === false) throw new Error(json?.error || `Error ${response.status} en respaldo`);
-  return json;
+  } catch (e) {}
+  try {
+    const formatted = new Date(value).toLocaleString("es-VE", {
+      day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit"
+    });
+    const nodes = [...document.querySelectorAll("p, span, small, div")].filter((el) => {
+      if (el.children.length !== 0) return false;
+      const clean = (el.textContent || "").trim().normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+      return clean.indexOf("ultimo respaldo:") === 0;
+    });
+    nodes.forEach((el) => { el.textContent = "Últímo respaldo: " + formatted; });
+  } catch (e) {}
+  try {
+    window.dispatchEvent(new CustomEvent("kora:cloud-backup-updated", { detail: { updatedAt: value } }));
+  } catch (e) {}
+  return value;
 }
-  async function handleCloudBackupSave() {
-    showCloudBackupError("");
-    const session = await getCloudSession();
-    if (!session) { showCloudBackupError("Inicia sesión para usar el respaldo en la nube."); return; }
-    let raw = null;
-    try { raw = localStorage.getItem(STORAGE_KEY); } catch (e) { raw = null; }
-    if (!raw) { showCloudBackupError("No hay datos locales para respaldar."); return; }
+  
+function getCloudSession() {
+  try {
+    if (window.KoraAuth && typeof window.KoraAuth.getSession === "function") {
+      const s = window.KoraAuth.getSession();
+      if (s && (s.token || s.username || s.user)) {
+        const u = s.user || s;
+        return {
+          token: s.token || localStorage.getItem("kora_kv_token") || "",
+          username: u.username || u.slug || "",
+          deviceId: s.deviceId || localStorage.getItem("kora_device_id") || "web"
+        };
+      }
+    }
+  } catch (e) {}
+  try {
+    const token = localStorage.getItem("kora_kv_token") || localStorage.getItem("kora_token") || "";
+    const rawSess = localStorage.getItem("kora_auth_session") || localStorage.getItem("kora_session") || "";
     let parsed = null;
-    try { parsed = JSON.parse(raw); } catch (e) { parsed = null; }
-    if (!parsed || typeof parsed !== "object") { showCloudBackupError("Los datos locales no son válidos."); return; }
-    setCloudBackupBusy("save");
-    try {
-      const data = await postCloudBackup("/backup/save", { username: session.username, deviceId: session.deviceId, data: parsed });
-      const updatedAt = (typeof data.updatedAt === "string" && !Number.isNaN(Date.parse(data.updatedAt)))
-        ? new Date(data.updatedAt).toISOString()
-        : new Date().toISOString();
-      writeCloudBackupLast(updatedAt);
-      renderCloudBackupMeta(updatedAt);
-      toast("Respaldo guardado en la nube.", "success");
-    } catch (e) {
-      showCloudBackupError((e && e.message) || "No se pudo guardar el respaldo.");
-    } finally {
-      setCloudBackupBusy("");
+    if (rawSess) parsed = JSON.parse(rawSess);
+    const user = parsed?.user?.username || parsed?.username || parsed?.slug || "";
+    if (token || user) {
+      return { token, username: user, deviceId: parsed?.deviceId || "web" };
     }
-  }
-  const CLOUD_BACKUP_MAX_BYTES = 2 * 1024 * 1024;
-  function normalizeCloudData(data) {
-    if (typeof data === "string") {
-      const text = data.trim();
-      if (!text) return "";
-      try {
-        const parsed = JSON.parse(text);
-        if (typeof parsed === "string") return parsed;
-        if (parsed && typeof parsed === "object") return JSON.stringify(parsed);
-        return "";
-      } catch (e) { return ""; }
-    }
-    if (data && typeof data === "object") return JSON.stringify(data);
-    return "";
-  }
-  // Evita contaminación de prototipos y profundidad abusiva en datos remotos.
-  function stripUnsafeBackupKeys(value, depth = 0) {
-    if (depth > 20) throw new Error("El respaldo tiene demasiada profundidad.");
-    if (Array.isArray(value)) return value.map((v) => stripUnsafeBackupKeys(v, depth + 1));
-    if (value && typeof value === "object") {
-      const out = {};
-      for (const [key, v] of Object.entries(value)) {
-        if (key === "__proto__" || key === "constructor" || key === "prototype") continue;
-        out[key] = stripUnsafeBackupKeys(v, depth + 1);
-      }
-      return out;
-    }
-    return value;
-  }
-  function isValidBackupState(value) {
-    if (!value || typeof value !== "object" || Array.isArray(value)) return false;
-    if (!Array.isArray(value.subjects)) return false;
-    if (!value.subjects.every((s) => s && typeof s === "object" && !Array.isArray(s) && typeof s.name === "string")) return false;
-    if (value.schedule !== undefined && !Array.isArray(value.schedule)) return false;
-    if (value.settings !== undefined && (!value.settings || typeof value.settings !== "object" || Array.isArray(value.settings))) return false;
-    if (value.profile !== undefined && (!value.profile || typeof value.profile !== "object" || Array.isArray(value.profile))) return false;
-    if (value.version !== undefined && !Number.isFinite(Number(value.version))) return false;
-    return true;
-  }
-    async function applyCloudBackup(data) {
-      const payload = normalizeCloudData(data);
-      if (!payload) { showCloudBackupError("Respaldo no válido: normalizeCloudData devolvió vacío."); return false; }
-      const payloadBytes = typeof Blob !== "undefined" ? new Blob([payload]).size : payload.length;
-      if (payloadBytes > CLOUD_BACKUP_MAX_BYTES) { showCloudBackupError("El respaldo supera el límite permitido."); return false; }
-      let parsed = null;
-      try { parsed = JSON.parse(payload); } catch (e) { parsed = null; }
-      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) { showCloudBackupError("Respaldo no válido: JSON.parse falló o no es objeto."); return false; }
-      let clean = null;
-      try { clean = stripUnsafeBackupKeys(parsed); } catch (e) { showCloudBackupError("Respaldo no válido: stripUnsafeBackupKeys falló."); return false; }
-      if (!isValidBackupState(clean)) {
-        const keys = Object.keys(clean || {}).join(",") || "sin-claves";
-        const subjInfo = Array.isArray(clean && clean.subjects) ? ("len=" + clean.subjects.length) : typeof (clean && clean.subjects);
-        showCloudBackupError("Respaldo no válido: esquema (" + keys + " | subjects:" + subjInfo + ").");
-        return false;
-      }
-      const safePayload = JSON.stringify(clean);
-      try { localStorage.setItem(STORAGE_KEY, safePayload); } catch (e) {
-        showCloudBackupError("No se pudo guardar el respaldo en este dispositivo.");
-        return false;
-      }
-      clean.meta = Object.assign({}, clean.meta || {}, { updatedAt: new Date().toISOString() });
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(clean)); } catch (e) {}
-    try { await idbPutState(clean); } catch (e) { console.warn("No se pudo escribir IndexedDB en restauración:", e); }
-    try { await saveState(clean); } catch (e) { console.warn("No se pudo sincronizar el respaldo restaurado."); }
-      toast("Respaldo restaurado. Recargando…", "success");
-      setTimeout(() => { try { location.reload(); } catch (e) { /* sin recarga */ } }, 350);
-      return true;
-    }
-  function unwrapCloudBackupEnvelope(input, depth = 0) {
-  if (!input || depth > 4) return input;
-  if (typeof input === "string") {
-    const trimmed = input.trim();
-    if (!trimmed) return input;
-    try {
-      return unwrapCloudBackupEnvelope(JSON.parse(trimmed), depth + 1);
-    } catch (e) {
-      return input;
-    }
-  }
-  if (typeof input !== "object" || Array.isArray(input)) return input;
-  if (Array.isArray(input.subjects)) return input;
-  const keys = ["backup", "payload", "state", "data", "value", "item", "record", "snapshot"];
-  for (const k of keys) {
-    if (input[k] !== undefined && input[k] !== null) {
-      const candidate = unwrapCloudBackupEnvelope(input[k], depth + 1);
-      if (candidate && typeof candidate === "object" && Array.isArray(candidate.subjects)) {
-        return candidate;
-      }
-    }
-  }
-  return input;
+  } catch (e) {}
+  return null;
 }
+window.getCloudSession = getCloudSession;
+
+async function handleCloudBackupSave() {
+  showCloudBackupError("");
+  const session = await getCloudSession();
+  if (!session) { showCloudBackupError("Inicia sesión para usar el respaldo en la nube."); return; }
+  let parsed = null;
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) parsed = JSON.parse(raw);
+  } catch (e) { parsed = null; }
+  if ((!parsed || typeof parsed !== "object") && typeof state === "object" && state) {
+    parsed = state;
+  }
+  if (!parsed || typeof parsed !== "object") {
+    showCloudBackupError("No hay datos locales para respaldar.");
+    return;
+  }
+  setCloudBackupBusy("save");
+  try {
+    let res = null;
+    if (window.KoraCloudBackup && typeof window.KoraCloudBackup.guardarRespaldoNube === "function") {
+      res = await window.KoraCloudBackup.guardarRespaldoNube(parsed);
+    } else {
+      res = await postCloudBackup("/backup/save", { username: session.username, deviceId: session.deviceId, data: parsed });
+    }
+    const updatedAt = (res && typeof res.updatedAt === "string" && !Number.isNaN(Date.parse(res.updatedAt)))
+      ? new Date(res.updatedAt).toISOString()
+      : new Date().toISOString();
+    writeCloudBackupLast(updatedAt);
+    showCloudBackupError("");
+  } catch (err) {
+    showCloudBackupError(err && err.message ? err.message : "Error al guardar respaldo en la nube.");
+  } finally {
+    setCloudBackupBusy("");
+  }
+}
+
 async function handleCloudBackupLoad() {
     showCloudBackupError("");
     const session = await getCloudSession();
@@ -5086,7 +5001,7 @@ async function handleCloudBackupLoad() {
           if (typeof data.updatedAt === "string" && !Number.isNaN(Date.parse(data.updatedAt))) {
             const iso = new Date(data.updatedAt).toISOString();
             writeCloudBackupLast(iso);
-            renderCloudBackupMeta(iso);
+            (typeof renderCloudBackupMeta === "function" ? renderCloudBackupMeta : () => {})(iso);
           }
         const rawBackup = unwrapCloudBackupEnvelope(data); console.warn("[cloud-backup] load keys:", data && Object.keys(data)); await applyCloudBackup(rawBackup);
         } catch (e) {
@@ -6205,3 +6120,40 @@ async function handleCloudBackupLoad() {
   else init();
 
 })();
+
+
+if (typeof window !== "undefined") {
+  if (typeof showCloudBackupError !== "function") {
+    window.showCloudBackupError = function showCloudBackupError(msg) {
+      const text = String(msg || "");
+      try {
+        const nodes = [...document.querySelectorAll("p, small, div, span")].filter((el) => {
+          if (el.children.length !== 0) return false;
+          const id = (el.id || "").toLowerCase();
+          return id.includes("backup") && (id.includes("err") || id.includes("status") || id.includes("msg"));
+        });
+        nodes.forEach((el) => {
+          el.textContent = text;
+          el.style.display = text ? "" : "none";
+        });
+      } catch (e) {}
+      if (text) console.warn("[Kora Cloud Backup]", text);
+    };
+  }
+  if (typeof renderCloudBackupMeta !== "function") {
+    window.renderCloudBackupMeta = function renderCloudBackupMeta(iso) {
+      const raw = iso || (typeof readCloudBackupLast === "function" ? readCloudBackupLast() : localStorage.getItem("kora_cloud_backup_last"));
+      const label = raw
+        ? new Date(raw).toLocaleString("es-VE", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })
+        : "--";
+      try {
+        const nodes = [...document.querySelectorAll("p, span, small, div")].filter((el) => {
+          if (el.children.length !== 0) return false;
+          const clean = (el.textContent || "").trim().normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+          return clean.startsWith("ultimo respaldo");
+        });
+        nodes.forEach((el) => { el.textContent = "Últímo respaldo: " + label; });
+      } catch (e) {}
+    };
+  }
+}
