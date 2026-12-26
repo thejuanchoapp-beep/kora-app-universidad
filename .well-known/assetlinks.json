@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "io.github.thejuanchoapp_beep.twa",
+      "sha256_cert_fingerprints": [
+        "B3:5E:AC:95:8B:70:9C:9A:81:AB:A6:01:02:84:23:40:A9:E6:C2:FF:95:91:DF:A8:30:52:86:3B:FF:5E:95:AF"
+      ]
+    }
+  }
+]
