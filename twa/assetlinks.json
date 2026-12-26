@@ -1,11 +1,11 @@
-﻿[
+[
   {
     "relation": ["delegate_permission/common.handle_all_urls"],
     "target": {
       "namespace": "android_app",
-      "package_name": "io.github.thejuanchoapp_beep.kora_app_universidad",
+      "package_name": "io.github.thejuanchoapp_beep.twa",
       "sha256_cert_fingerprints": [
-        "50:32:6B:41:B5:58:72:A7:B2:A4:30:6E:15:81:34:BE:BB:6E:80:4D:34:BB:FD:88:CB:0E:A0:55:61:26:F7:48"
+        "B3:5E:AC:95:8B:70:9C:9A:81:AB:A6:01:02:84:23:40:A9:E6:C2:FF:95:91:DF:A8:30:52:86:3B:FF:5E:95:AF"
       ]
     }
   }
