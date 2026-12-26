@@ -22,3 +22,7 @@ _bak_archive/
 
 .wrangler/
 mobile-preview-iphone-17.png
+.backups/
+_backups/
+twa-build/
+*.bak
