@@ -1,0 +1,1139 @@
+﻿?<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#1E40AF">
+  <meta name="description" content="Kora - Tu semestre, bajo control">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <title>Kora - StudyFlow</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icon-192.png">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <!-- Estilo crítico del arranque: viaja con el HTML, no depende del SW ni de JS. -->
+  <style id="splashCritical">
+    .splash-overlay{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:var(--bg,#0b0d11);color:var(--text,#f2f4f8);pointer-events:none;animation:cursiaSplashOut 420ms ease-out forwards}
+    .splash-overlay[hidden]{display:none}
+    .splash-logo{width:56px;height:56px;object-fit:contain}
+    .splash-name{font-size:18px;font-weight:700;letter-spacing:-0.01em;line-height:1.2}
+    @keyframes cursiaSplashOut{0%,28%{opacity:1;visibility:visible}100%{opacity:0;visibility:hidden}}
+    @media (prefers-reduced-motion: reduce){.splash-overlay{display:none;animation:none}}
+  </style>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' https://kora-auth.thejuanchoapp.workers.dev; object-src 'none'; base-uri 'self'; form-action 'self';">
+</head>
+<body>
+  <div class="splash-overlay" id="splashOverlay" aria-hidden="true">
+    <img class="splash-logo" src="./icon-192.png" alt="" width="56" height="56" decoding="async">
+    <span class="splash-name">Kora</span>
+  </div>
+  <script>
+    (function () {
+      var splash = document.getElementById("splashOverlay");
+      if (!splash) return;
+      var finish = function () {
+        if (!splash) return;
+        splash.hidden = true;
+        splash.style.pointerEvents = "none";
+      };
+      try {
+        if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+          finish();
+          return;
+        }
+        window.setTimeout(finish, 440);
+      } catch (err) {
+        finish();
+      }
+    })();
+  </script>
+
+  <!-- Acceso (usuario + contraseña/código) -->
+  <div class="auth-overlay" id="authOverlay" hidden>
+    <div class="auth-card" role="dialog" aria-modal="true" aria-labelledby="authTitle">
+      <div class="auth-hero" aria-hidden="true">
+        <svg class="auth-book" viewBox="0 0 96 96" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <g stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M48 30C42 25 34 23 24 24V66C34 65 42 67 48 72C54 67 62 65 72 66V24C62 23 54 25 48 30Z"/>
+            <path d="M48 30V72"/>
+            <path d="M32 37C36 36 40 37 43 39"/>
+            <path d="M32 47C36 46 40 47 43 49"/>
+            <path d="M53 39C56 37 60 36 64 37"/>
+            <path d="M53 49C56 47 60 46 64 47"/>
+          </g>
+        </svg>
+      </div>
+      <p class="auth-kicker">KORA · ACCESO</p>
+      <h2 class="auth-title" id="authTitle">Entra a tu semestre</h2>
+      <p class="auth-subtitle">Tu usuario y código desbloquean la app en este dispositivo.</p>
+
+      <label class="field-label" for="authUserInput">Usuario</label>
+      <input class="input" id="authUserInput" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="tu usuario">
+
+      <label class="field-label" for="authPasswordInput">Contraseña / Código</label>
+      <div class="auth-pass-row">
+        <input class="input" id="authPasswordInput" type="password" autocomplete="current-password" placeholder="••••••••">
+        <button class="btn-primary btn-small auth-pass-toggle" id="authTogglePass" type="button" aria-pressed="false">Ver</button>
+      </div>
+
+      <p class="field-error auth-error" id="authError" aria-live="polite"></p>
+      <button class="btn-primary btn-block auth-submit" id="authSubmitBtn" type="button">Ingresar</button>
+      <p class="auth-hint" id="authHint">Si ya iniciaste sesión antes, la app abre sin conexión.</p>
+    </div>
+  </div>
+
+  <!-- Onboarding -->
+  <div class="onboarding-overlay" id="onboardingOverlay" hidden>
+    <div class="onboarding-card" role="dialog" aria-modal="true" aria-labelledby="onboardingTitle">
+      <div class="onboarding-hero" aria-hidden="true">
+        <svg class="onboarding-hero-svg" viewBox="0 0 96 96" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <g stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M48 30C42 25 34 23 24 24V66C34 65 42 67 48 72C54 67 62 65 72 66V24C62 23 54 25 48 30Z"/>
+            <path d="M48 30V72"/>
+            <path d="M32 37C36 36 40 37 43 39"/>
+            <path d="M32 47C36 46 40 47 43 49"/>
+            <path d="M53 39C56 37 60 36 64 37"/>
+            <path d="M53 49C56 47 60 46 64 47"/>
+          </g>
+        </svg>
+      </div>
+
+      <p class="onboarding-kicker">ORGANIZA TU SEMESTRE · SIN ESTRÉS</p>
+      <h2 class="onboarding-title" id="onboardingTitle">Tu semestre, claro y en calma.</h2>
+
+      <div class="onboarding-step" data-onboarding-step="0">
+        <p class="onboarding-text">Tus materias ordenadas por riesgo, tu promedio y lo que viene, en un solo lugar.</p>
+      </div>
+      <div class="onboarding-step" data-onboarding-step="1" hidden>
+        <p class="onboarding-text">Calcula qué nota necesitas en el próximo corte: en porcentaje o al estilo del portal.</p>
+      </div>
+      <div class="onboarding-step" data-onboarding-step="2" hidden>
+        <p class="onboarding-text">Abre el portal de tu universidad y sigue trabajando sin conexión.</p>
+      </div>
+
+      <div class="onboarding-steps" id="onboardingSteps" role="tablist" aria-label="Pasos de bienvenida">
+        <button class="onboarding-step-chip active" type="button" role="tab" aria-selected="true" data-step-dot="0">
+          <span class="onboarding-chip-icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M12 12L17 7"/><circle cx="12" cy="12" r="2.2"/></svg>
+          </span>
+          <span class="onboarding-chip-label">Radar</span>
+        </button>
+        <button class="onboarding-step-chip" type="button" role="tab" aria-selected="false" data-step-dot="1">
+          <span class="onboarding-chip-icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19H20"/><path d="M7 16V11"/><path d="M12 16V6"/><path d="M17 16V9"/></svg>
+          </span>
+          <span class="onboarding-chip-label">Cortes</span>
+        </button>
+        <button class="onboarding-step-chip" type="button" role="tab" aria-selected="false" data-step-dot="2">
+          <span class="onboarding-chip-icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12H21"/><path d="M12 3C15 6 15 18 12 21"/><path d="M12 3C9 6 9 18 12 21"/></svg>
+          </span>
+          <span class="onboarding-chip-label">Portal</span>
+        </button>
+      </div>
+
+      <div class="onboarding-actions">
+        <button class="btn-primary onboarding-cta" id="onboardingNext" type="button">Empezar ahora</button>
+        <button class="onboarding-skip-link" id="onboardingSkip" type="button">Saltar introducción</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="app-shell">
+    <header class="topbar">
+        <div class="topbar-inner">
+        <button class="topbar-avatar-btn" id="brandHome" aria-label="Ir a Hoy / perfil" title="Perfil">
+          <span class="brand-avatar" id="brandAvatar" aria-hidden="true">
+            <span class="brand-avatar-fallback" id="brandAvatarFallback">U</span>
+            <img id="brandAvatarImg" class="brand-avatar-img" alt="" hidden>
+          </span>
+        </button>
+
+        <div class="topbar-center">
+          <p class="topbar-greeting" id="hoyTitle">Hola</p>
+          <div class="topbar-meta">
+            <p class="topbar-date" id="hoyDatePill"></p>
+            <span class="save-status" id="saveStatus" role="status" aria-live="polite" aria-label="Guardado" aria-hidden="true" title="Guardado">
+              <span class="save-status-dot" aria-hidden="true"></span>
+              <span class="save-status-text" id="saveStatusText">Guardado</span>
+              <span class="save-status-time" id="saveStatusTime" hidden></span>
+            </span>
+          </div>
+        </div>
+
+        <div class="topbar-actions">
+          <button class="icon-chip icon-btn" id="quickFilterBtn" aria-label="Buscar o filtrar" title="Buscar / filtrar">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5" stroke="currentColor" stroke-width="1.6"/><path d="M16.2 16.2L20 20" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+          </button>
+          <button class="survival-toggle btn-survival" id="survivalToggle" aria-pressed="false" aria-label="Activar modo supervivencia" title="Modo Supervivencia">
+            <svg class="survival-toggle-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3L5 13h6l-1 8 8-11h-6l1-7Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+            <span class="survival-toggle-label">Supervivencia</span>
+          </button>
+        </div>
+      </div>
+      <div class="quick-filter-bar" id="quickFilterBar" hidden>
+        <div class="quick-filter-inner">
+          <input type="search" class="input quick-filter-input" id="quickFilterInput" placeholder="Buscar materia o entrega..." aria-label="Buscar en Hoy">
+          <button class="btn-ghost btn-small" id="quickFilterClearBtn" type="button">Cerrar</button>
+        </div>
+      </div>
+    </header>
+
+    <div class="survival-banner" id="survivalBanner" hidden>
+      <div class="survival-banner-inner">
+        <span class="survival-banner-dot" aria-hidden="true"></span>
+        <span class="survival-banner-text"><strong>Modo Supervivencia activo.</strong> Enfócate en lo próximo.</span>
+        <button class="survival-banner-close" id="survivalBannerClose" aria-label="Desactivar modo supervivencia">Salir</button>
+      </div>
+    </div>
+
+    <main class="main" id="mainContent">
+      <!-- ==================== HOY ==================== -->
+      <section class="view view-panel" id="viewHoy">
+        <div class="page-header home-header">
+          <div>
+            <p class="page-eyebrow" id="hoyEyebrow">Hoy</p>
+            <h2 class="section-title home-title">Tu enfoque de hoy</h2>
+            <p class="page-subtitle" id="hoySubtitle">Revisa lo que viene y enfócate en lo importante.</p>
+          </div>
+        </div>
+
+        <!-- Acceso directo al portal (visible desde el primer render) -->
+        <div class="portal-shortcut portal-bar" id="portalShortcut">
+          <a class="portal-open" id="portalOpenLink" href="https://iutaaco.terna.net/" target="_blank" rel="noopener noreferrer">
+            <span class="portal-logo-badge">
+              <img src="./assets/iutaaco-isotipo.png" alt="Logo IUTAACO" width="24" height="24" decoding="async">
+            </span>
+            <span class="portal-open-label">Portal de la universidad</span>
+          </a>
+          <button class="btn-ghost btn-small portal-edit-btn" id="portalEditBtn" type="button">Editar URL</button>
+        </div>
+
+        <!-- Filtro de materias (Radar) -->
+        <div class="kora-chips-bar" id="subjectChipsBar" aria-label="Filtrar materias" role="group"></div>
+
+        <!-- Radar del semestre -->
+        <div class="radar-summary" id="radarSummary">
+          <div class="radar-summary-main">
+            <span class="radar-summary-label">Promedio general (acumulado)</span>
+            <span class="radar-summary-value" id="radarAvg">—</span>
+          </div>
+          <div class="radar-summary-chips" id="radarChips">
+            <span class="radar-chip"><strong id="radarCount">0</strong> materias</span>
+            <span class="radar-chip is-good"><strong id="radarOk">0</strong> al día</span>
+            <span class="radar-chip is-warn"><strong id="radarRisk">0</strong> en riesgo</span>
+            <span class="radar-chip is-bad"><strong id="radarCritical">0</strong> críticas</span>
+          </div>
+          <p class="radar-summary-note" id="radarNote">Calculado con las notas registradas en este período.</p>
+        </div>
+
+        <!-- Materias por riesgo (Radar) -->
+        <div class="section-block" id="hoySubjectsBlock">
+          <div class="section-header">
+            <div style="flex:1;min-width:0;">
+              <p class="section-eyebrow">Radar</p>
+              <h2 class="section-title">Materias <span class="section-count" id="hoySubjectsCountBadge">0</span></h2>
+              <p class="section-subtitle">Ordenadas por riesgo. Toca una para ver el detalle.</p>
+            </div>
+            <button class="btn-secondary btn-small" id="openQuickAddBtn" type="button">+ Cargar nota</button>
+          </div>
+          <div class="subject-snapshot-list" id="hoySubjectsList"></div>
+          <div class="empty-inline friendly-empty" id="hoySubjectsEmpty" hidden>
+            <p class="friendly-empty-title">Aún no hay materias</p>
+            <p class="friendly-empty-text">Agrega una materia para ver tu nota y cuánto te falta para aprobar.</p>
+            <button class="btn-primary btn-small" id="hoyEmptyAddSubjectBtn" type="button">Agregar materia</button>
+          </div>
+        </div>
+
+        <details class="panel secondary-fold" id="hoySecondaryFold">
+          <summary class="secondary-fold-summary">
+            <span class="secondary-fold-title">Más herramientas</span>
+            <span class="secondary-fold-hint">Progreso y próxima clase</span>
+          </summary>
+          <div class="secondary-fold-body">
+            <div class="hero-progress-card compact" id="heroProgressCard">
+              <div class="hero-progress-top">
+                <div class="hero-progress-copy">
+                  <p class="hero-kicker">Progreso del semestre</p>
+                  <p class="hero-caption" id="heroCaption">Agrega materias para ver tu progreso</p>
+                  <p class="hero-secondary" id="heroSecondary">Sin materias todavía</p>
+                  <button class="btn-primary hero-cta" id="heroActionBtn" type="button">Agregar materia</button>
+                </div>
+                <div class="hero-ring" aria-hidden="true">
+                  <svg aria-hidden="true" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 120 120" width="112" height="112" fill="none" stroke-width="1.6">
+                    <circle cx="60" cy="60" r="50" class="hero-ring-track"></circle>
+                    <circle cx="60" cy="60" r="50" class="hero-ring-fill" id="heroRingFill"></circle>
+                  </svg>
+                  <div class="hero-ring-center">
+                    <span id="heroRingLabel">0%</span>
+                  </div>
+                </div>
+              </div>
+              <div class="hero-stats">
+                <div class="hero-stat">
+                  <span class="hero-stat-value" id="hoySubjectsCount">0</span>
+                  <span class="hero-stat-label">Materias</span>
+                </div>
+                <div class="hero-stat">
+                  <span class="hero-stat-value" id="hoyUpcomingCount">0</span>
+                  <span class="hero-stat-label">Próx. 7 días</span>
+                </div>
+                <div class="hero-stat">
+                  <span class="hero-stat-value" id="hoyFocusCount">0</span>
+                  <span class="hero-stat-label">Por evaluar</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="next-class-block secondary-block" id="nextClassPanel">
+              <div class="secondary-block-header">
+                <p class="panel-kicker">Ahora / Próxima clase</p>
+                <p class="secondary-block-sub">Tu siguiente bloque, según la hora actual.</p>
+              </div>
+              <div id="nextClassBlock"></div>
+            </div>
+          </div>
+        </details>
+
+        <!-- Enfoque, plan y pendientes (secundario colapsable) -->
+        <details class="section-block secondary-fold" id="hoyMoreFold">
+          <summary class="secondary-fold-summary">
+            <span class="secondary-fold-title">Más de hoy</span>
+            <span class="secondary-fold-hint">Enfoque, plan y pendientes</span>
+          </summary>
+          <div class="secondary-fold-body">
+        <!-- Enfoque inmediato -->
+        <div class="panel focus-panel" id="focusPanel">
+          <div class="panel-header">
+            <div>
+              <p class="panel-kicker">Prioridad</p>
+              <h2 class="panel-title">Enfoque Inmediato</h2>
+              <p class="panel-subtitle">La próxima evaluación que debería ocupar tu energía.</p>
+            </div>
+          </div>
+          <div id="focusBlock"></div>
+        </div>
+        <!-- Próximos 7 días -->
+        <div class="section-block" id="upcomingSection">
+          <div class="section-header">
+            <div>
+              <h2 class="section-title">Tu plan</h2>
+              <p class="section-subtitle">Entregas y evaluaciones de los próximos 7 días.</p>
+            </div>
+            <span class="section-count" id="upcomingCountBadge">0</span>
+          </div>
+          <div class="agenda-list" id="upcomingList"></div>
+          <div class="empty-inline friendly-empty" id="upcomingEmpty" hidden>
+            <p class="friendly-empty-title">No hay entregas próximas</p>
+            <p class="friendly-empty-text">Cuando registres evaluaciones con fecha, aparecerán aquí automáticamente.</p>
+            <button class="btn-secondary btn-small" id="upcomingEmptyAddBtn" type="button">Agregar evaluación</button>
+          </div>
+        </div>
+
+        <!-- Pendientes propios (entregas y exámenes) -->
+        <div class="section-block" id="pendingHoySection">
+          <div class="section-header pending-section-header">
+            <div>
+              <h2 class="section-title">Pendientes <span class="section-count" id="pendingCountHoy">0</span></h2>
+              <p class="section-subtitle">Entregas y exámenes que registres a mano.</p>
+            </div>
+            <div class="section-actions">
+              <button class="btn-ghost btn-small" id="exportIcsHoyBtn" type="button" title="Enviar fechas al calendario del teléfono">Exportar .ics</button>
+              <button class="btn-secondary btn-small" id="addPendingHoyBtn" type="button">+ Agregar</button>
+            </div>
+          </div>
+          <div class="pending-list" id="pendingListHoy"></div>
+          <div class="empty-inline friendly-empty compact" id="pendingEmptyHoy" hidden>
+            <p class="friendly-empty-title">Sin pendientes</p>
+            <p class="friendly-empty-text">Registra una entrega o examen con fecha para verlo aquí.</p>
+          </div>
+        </div>
+          </div>
+        </details>
+
+        <!-- Modo supervivencia (checklist + apuntes del próximo parcial) -->
+        <div class="panel survival-panel" id="survivalPanel" hidden>
+          <div class="panel-header panel-header-row">
+            <div>
+              <p class="panel-kicker">Modo Supervivencia</p>
+              <h2 class="panel-title">Kit rápido para el próximo parcial</h2>
+              <p class="panel-subtitle" id="survivalPanelSubtitle">Prepárate con una lista rápida y tus apuntes clave.</p>
+            </div>
+          </div>
+          <div id="survivalBlock"></div>
+        </div>
+
+        <!-- Horario semanal (secundario) -->
+        <details class="section-block secondary-fold" id="scheduleFold">
+          <summary class="secondary-fold-summary">
+            <span class="secondary-fold-title">Horario semanal</span>
+            <span class="secondary-fold-hint">Ver / editar</span>
+          </summary>
+          <div class="secondary-fold-body">
+            <div class="section-header section-header-compact">
+              <p class="section-subtitle">Tu semana de un vistazo.</p>
+              <div class="section-actions">
+                <button class="btn-secondary btn-small" id="addScheduleBtn">+ Agregar</button>
+                <button class="btn-ghost btn-small" id="importScheduleBtn" aria-label="Importar horario por imagen o PDF">Importar horario</button>
+              </div>
+            </div>
+            <div class="schedule-week" id="scheduleWeek"></div>
+            <div class="empty-inline friendly-empty" id="scheduleEmpty" hidden>
+              <p class="friendly-empty-title">Tu horario está vacío</p>
+              <p class="friendly-empty-text">Agrega tus clases para ver tu semana de un vistazo.</p>
+            </div>
+          </div>
+        </details>
+      </section>
+      <!-- ==================== MATERIAS (LISTA) ==================== -->
+      <section class="view view-panel" id="viewMaterias" hidden>
+        <div class="page-header">
+          <div>
+            <p class="page-eyebrow">Materias</p>
+            <h1 class="page-title">Mis materias</h1>
+            <p class="page-subtitle" id="materiasSubtitle">Tus materias, notas y recursos en un solo lugar.</p>
+          </div>
+        </div>
+
+        <div class="stats-row" id="materiasStatsRow" aria-label="Resumen de materias">
+          <div class="stat-card">
+            <span class="stat-value" id="statSubjects">0</span>
+            <span class="stat-label">Materias</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-value" id="statAverage">—</span>
+            <span class="stat-label">Promedio</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-value" id="statAtRisk">0</span>
+            <span class="stat-label">En riesgo</span>
+          </div>
+        </div>
+
+        <div class="section-header">
+          <h2 class="section-title">Tus materias</h2>
+          <span class="section-count" id="subjectCount">0</span>
+        </div>
+
+        <div class="subject-list" id="subjectList"></div>
+
+        <div class="empty-state" id="emptySubjects" hidden>
+          <h3 class="empty-title">Aún no hay materias</h3>
+          <p class="empty-text">Agrega tu primera materia para empezar a calcular tus notas y organizar tu semestre.</p>
+          <button class="btn-primary" id="emptyAddSubjectBtn">
+            <span class="btn-icon" aria-hidden="true">+</span> Agregar materia
+          </button>
+        </div>
+
+        <button class="fab-add" id="addSubjectFab" aria-label="Agregar materia">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 5V19M5 12H19" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+          </svg>
+          <span class="fab-add-text">Agregar materia</span>
+        </button>
+      </section>
+
+      <!-- ==================== DETALLE MATERIA ==================== -->
+      <section class="view view-panel" id="viewMateriaDetail" hidden>
+        <div class="detail-top">
+          <button class="back-btn" id="backToMaterias">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M15 19L8 12L15 5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span>Materias</span>
+          </button>
+          <div class="detail-top-actions">
+            <button class="icon-btn danger-text" id="deleteSubjectBtn" aria-label="Eliminar materia" title="Eliminar materia">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M4 7H20" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+                <path d="M9 7V5H15V7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+                <path d="M7 7L8 19H16L17 7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="detail-hero">
+          <p class="page-eyebrow">Materia</p>
+          <div class="detail-title-row">
+            <h1 class="page-title detail-title" id="detailSubjectName">Materia</h1>
+            <button class="icon-btn" id="editSubjectNameBtn" aria-label="Editar nombre de la materia" title="Editar nombre">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M4 20H20" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+                <path d="M15.5 4.5L19.5 8.5L8.5 19.5H4.5V15.5L15.5 4.5Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+              </svg>
+            </button>
+            <button class="icon-btn" id="toggleSubjectHiddenBtn" aria-label="Ocultar notas" aria-pressed="false" title="Ocultar notas">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+                <circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.6"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="grade-summary-card" id="gradeSummaryCard">
+          <div class="grade-summary-main">
+            <div class="grade-big">
+              <span class="grade-big-value" id="detailCurrentGrade">0.00</span>
+              <span class="grade-big-scale" id="detailGradeScale">/ 20</span>
+            </div>
+            <p class="grade-big-label" id="gradeBigLabel">Nota acumulada actual</p>
+          </div>
+          <div class="grade-summary-meta">
+            <div class="meta-pill">
+              <span class="meta-pill-label">Evaluado</span>
+              <span class="meta-pill-value" id="detailEvaluatedPct">0%</span>
+            </div>
+            <div class="meta-pill">
+              <span class="meta-pill-label">Restante</span>
+              <span class="meta-pill-value" id="detailRemainingPct">100%</span>
+            </div>
+          </div>
+          <div class="grade-progress-track" aria-label="Progreso evaluado">
+            <div class="grade-progress-fill" id="detailProgressFill" style="width:0%"></div>
+          </div>
+          <div class="needed-indicator" id="neededIndicator">
+            <p class="needed-indicator-text" id="neededIndicatorText">Agrega evaluaciones para calcular cuánto necesitas.</p>
+          </div>
+          <div class="grade-calc-result" id="gradeCalcResult" aria-live="polite"></div>
+          <p class="rescue-line" id="rescueLine" hidden></p>
+          <div class="grade-projection">
+            <span class="grade-projection-item" id="detailPrevPoints" hidden>Prev. previa: 0 pts</span>
+            <span class="grade-projection-item" id="detailProjection">Proyección final: --</span>
+          </div>
+          <p class="mode-consistency-warning" id="modeConsistencyWarning" hidden></p>
+        </div>
+
+        <div class="panel eval-panel" id="evalPanel">
+          <div class="panel-header panel-header-row">
+            <div>
+              <h2 class="panel-title">Evaluaciones</h2>
+              <p class="panel-subtitle">Registra o edita % y nota en línea.</p>
+            </div>
+            <button class="btn-primary btn-small" id="addEvalBtn" type="button">
+              <span class="btn-icon" aria-hidden="true">+</span> Agregar evaluación
+            </button>
+          </div>
+          <div class="eval-quick-add" id="evalQuickAdd">
+            <div class="eval-quick-chips" id="evalQuickChips" aria-label="Tipos rápidos">
+              <button type="button" class="eval-quick-chip" data-quick-title="Exposición">Exposición</button>
+              <button type="button" class="eval-quick-chip" data-quick-title="Interrogatorio">Interrogatorio</button>
+              <button type="button" class="eval-quick-chip" data-quick-title="Examen">Examen</button>
+              <button type="button" class="eval-quick-chip" data-quick-title="Taller">Taller</button>
+            </div>
+            <div class="eval-quick-fields">
+              <input class="input eval-quick-title" id="evalQuickTitle" type="text" placeholder="Título de la evaluación" maxlength="60" autocomplete="off">
+              <input class="input" id="evalQuickWeight" type="number" min="0" max="100" step="0.5" inputmode="decimal" placeholder="%" aria-label="Peso de la evaluación">
+              <input class="input" id="evalQuickGrade" type="number" min="0" step="0.1" inputmode="decimal" placeholder="Nota" aria-label="Nota de la evaluación (opcional)">
+              <button class="btn-primary btn-small eval-quick-add-btn" id="evalQuickAddBtn" type="button">Agregar</button>
+            </div>
+            <p class="field-error" id="evalQuickError" aria-live="polite"></p>
+          </div>
+          <div class="eval-list" id="evalList"></div>
+          <div class="eval-empty friendly-empty compact" id="evalEmpty">
+            <p class="friendly-empty-title">Sin evaluaciones aún</p>
+            <p class="friendly-empty-text">Agrega la primera para empezar a calcular tu nota.</p>
+          </div>
+          <p class="weight-warning" id="weightWarning" hidden></p>
+        </div>
+
+        <details class="panel secondary-fold" id="detailMoreFold">
+          <summary class="secondary-fold-summary">
+            <span class="secondary-fold-title">Configuración de nota</span>
+            <span class="secondary-fold-hint">Escala, mínimo y modo</span>
+          </summary>
+          <div class="secondary-fold-body">
+            <div class="grade-calc-config">
+              <label class="field-group grade-calc-field">
+                <span class="field-label">Modo de cálculo</span>
+                <select class="input" id="gradeModeSelect">
+                  <option value="porcentaje">Porcentaje (%)</option>
+                  <option value="equitativo">Equitativo / Portal</option>
+                </select>
+              </label>
+              <label class="field-group grade-calc-field">
+                <span class="field-label">Escala</span>
+                <select class="input" id="gradeScaleSelect">
+                  <option value="20">20 pts</option>
+                  <option value="10">10 pts</option>
+                  <option value="100">100 pts</option>
+                </select>
+              </label>
+              <label class="field-group grade-calc-field">
+                <span class="field-label">Mínimo</span>
+                <input class="input" id="gradePassingInput" type="number" min="0" step="0.5" inputmode="decimal" placeholder="10">
+              </label>
+            </div>
+          </div>
+        </details>
+
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title">Apuntes rápidos</h2>
+              <p class="panel-subtitle">Ideas clave, temas a repasar, lo que no se te puede olvidar.</p>
+            </div>
+            <span class="save-hint" id="notesSaveHint" aria-live="polite"></span>
+          </div>
+          <textarea class="notes-textarea" id="notesTextarea" placeholder="Escribe aquí tus apuntes de la materia..." rows="6"></textarea>
+        </div>
+
+        <div class="panel pending-panel" id="pendingPanel" hidden>
+          <div class="panel-header pending-panel-header">
+            <div>
+              <h2 class="panel-title">Entregas y exámenes</h2>
+              <p class="panel-subtitle">Pendientes con fecha, ordenados por proximidad.</p>
+            </div>
+            <button class="btn-ghost btn-small" id="exportIcsSubjectBtn" type="button" title="Enviar fechas al calendario del teléfono">Exportar .ics</button>
+          </div>
+          <div class="pending-list" id="pendingListSubject"></div>
+          <div class="empty-inline friendly-empty compact" id="pendingEmptySubject" hidden>
+            <p class="friendly-empty-title">Sin pendientes</p>
+            <p class="friendly-empty-text">Agrega una entrega o examen para esta materia.</p>
+          </div>
+          <button class="btn-secondary btn-block" id="addPendingSubjectBtn" type="button">
+            <span class="btn-icon" aria-hidden="true">+</span> Agregar pendiente
+          </button>
+        </div>
+
+        <div class="panel" id="linksPanel" hidden>
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title">Enlaces rápidos</h2>
+              <p class="panel-subtitle">Aula virtual, drive, grupo, recursos útiles.</p>
+            </div>
+          </div>
+          <div class="links-list" id="linksList"></div>
+          <div class="link-add-row">
+            <input type="text" class="input" id="linkLabelInput" placeholder="Nombre (ej: Aula virtual)" maxlength="60">
+            <input type="url" class="input" id="linkUrlInput" placeholder="https://..." inputmode="url">
+            <button class="btn-secondary" id="addLinkBtn">Agregar enlace</button>
+          </div>
+          <p class="field-error" id="linkError" aria-live="polite"></p>
+        </div>
+
+      </section>
+
+            <!-- ==================== RESUMEN / SEMESTRE ==================== -->
+      <section class="view view-panel" id="viewResumen" hidden>
+
+        <!-- 1) Resumen académico rápido -->
+        <section class="resumen-block resumen-quick" aria-label="Resumen académico" hidden>
+          <div class="resumen-hero">
+            <div class="resumen-hero-main">
+              <span class="resumen-hero-value" id="sumAverage">—</span>
+              <span class="resumen-hero-label">Promedio general</span>
+            </div>
+            <div class="resumen-chips">
+              <span class="resumen-chip"><strong id="sumProgress">0%</strong> avance</span>
+              <span class="resumen-chip"><strong id="sumSubjects">0</strong> materias</span>
+              <span class="resumen-chip"><strong id="sumApproved">0</strong> aprobadas</span>
+              <span class="resumen-chip is-warn"><strong id="sumAtRisk">0</strong> en riesgo</span>
+              <span class="resumen-chip"><strong id="sumUpcoming">0</strong> entregas</span>
+            </div>
+          </div>
+          <div class="resumen-quick-cards">
+            <div class="resumen-quick-card">
+              <span class="resumen-quick-kicker">Próxima evaluación</span>
+              <strong class="resumen-quick-value" id="sumNextEval">Sin pendientes</strong>
+              <span class="resumen-quick-meta" id="sumNextEvalMeta"></span>
+            </div>
+            <div class="resumen-quick-card">
+              <span class="resumen-quick-kicker">Bloques de hoy</span>
+              <strong class="resumen-quick-value" id="sumTodayBlocks">Sin clases</strong>
+              <span class="resumen-quick-meta" id="sumTodayBlocksMeta"></span>
+            </div>
+          </div>
+          <div class="semester-bars" id="semesterBars"></div>
+        </section>
+
+        <!-- Perfil -->
+        <section class="resumen-block settings-group" aria-label="Perfil">
+          <h2 class="section-title">Perfil</h2>
+          <div class="resumen-profile-row">
+            <div class="profile-avatar" id="profileAvatar" aria-label="Foto de perfil">
+              <span class="profile-avatar-fallback" id="profileAvatarFallback">U</span>
+              <img id="profileAvatarImg" class="profile-avatar-img" alt="Foto de perfil" hidden>
+            </div>
+            <input type="text" class="input resumen-name-input" id="profileNameInput" placeholder="Tu nombre" maxlength="60" autocomplete="name">
+            <div class="profile-actions">
+              <label class="btn-ghost btn-small profile-upload-btn" for="profilePhotoInput">Foto</label>
+              <input type="file" id="profilePhotoInput" accept="image/*" hidden>
+              <button type="button" class="btn-ghost btn-small" id="removeProfilePhotoBtn" aria-label="Quitar foto">Quitar</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Apariencia -->
+        <section class="resumen-block settings-group" aria-label="Apariencia">
+          <h2 class="section-title">Apariencia</h2>
+          <div class="theme-mode-row">
+            <button class="mode-btn" id="modeDarkBtn" data-theme-mode="dark">
+              <svg class="mode-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+              <span>Oscuro</span>
+            </button>
+            <button class="mode-btn" id="modeLightBtn" data-theme-mode="light">
+              <svg class="mode-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="1.6"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+              <span>Claro</span>
+            </button>
+          </div>
+
+        </section>
+
+        <!-- Notas: decimales y marcador de asistencia -->
+        <section class="resumen-block settings-group" aria-label="Visualización de notas">
+          <h2 class="section-title">Notas</h2>
+          <div class="field-row">
+            <div class="field-group">
+              <label class="field-label" for="gradeDecimalsSelect">Decimales</label>
+              <select class="input" id="gradeDecimalsSelect">
+                <option value="0">Sin decimales</option>
+                <option value="1">1 decimal</option>
+                <option value="2">2 decimales</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="attendanceDisplaySelect">Marcador "A"</label>
+              <select class="input" id="attendanceDisplaySelect">
+                <option value="a">Mostrar "A"</option>
+                <option value="label">Mostrar "Asistencia"</option>
+                <option value="hide">Ocultar</option>
+              </select>
+            </div>
+          </div>
+        </section>
+
+        <!-- Período y escala -->
+        <section class="resumen-block settings-group" aria-label="Período y escala">
+          <h2 class="section-title">Período y escala</h2>
+          <div class="field-row">
+            <div class="field-group">
+              <label class="field-label" for="periodNameInput">Nombre del período</label>
+              <input type="text" class="input" id="periodNameInput" placeholder="Ej: 2026-1" maxlength="60">
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="periodModeSelect">Modo por defecto</label>
+              <select class="input" id="periodModeSelect">
+                <option value="porcentaje">Porcentaje (%)</option>
+                <option value="equitativo">Equitativo / Portal</option>
+              </select>
+            </div>
+          </div>
+          <div class="field-row">
+            <div class="field-group">
+              <label class="field-label" for="periodScaleSelect">Escala máxima</label>
+              <select class="input" id="periodScaleSelect">
+                <option value="20">0 - 20</option>
+                <option value="10">0 - 10</option>
+                <option value="100">0 - 100</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="periodPassingInput">Nota mínima para aprobar</label>
+              <input type="number" class="input" id="periodPassingInput" min="0" step="0.5" inputmode="decimal" placeholder="Ej: 10">
+            </div>
+          </div>
+          <button class="btn-secondary btn-block" id="savePeriodConfigBtn" type="button">Guardar período</button>
+          <p class="field-hint" id="periodConfigHint">Se aplica al Radar y al cálculo de riesgo.</p>
+        </section>
+
+        <!-- Respaldo -->
+        <section class="resumen-block settings-group" aria-label="Respaldo de datos">
+          <h2 class="section-title">Respaldo</h2>
+          <div class="settings-btn-grid">
+            <button class="btn-secondary btn-small" id="exportJsonBtn" type="button">Exportar JSON</button>
+            <button class="btn-secondary btn-small" id="importJsonBtn" type="button">Importar JSON</button>
+            <button class="btn-secondary btn-small" id="exportSummaryBtn" type="button">Copiar resumen</button>
+            <button class="btn-ghost btn-small" id="resumenUndoImportBtn" type="button" hidden>Deshacer importación</button>
+            <input type="file" id="importJsonInput" accept="application/json,.json" hidden>
+          </div>
+          <p class="field-hint" id="backupHint">Incluye período, materias, evaluaciones, horario y ajustes.</p>
+          <p class="field-hint" id="lastBackupHint" hidden></p>
+        </section>
+
+        <!-- Respaldo en la nube -->
+        <section class="resumen-block settings-group" aria-label="Respaldo en la nube">
+          <h2 class="section-title">Respaldo en la nube</h2>
+          <div class="settings-btn-grid">
+            <button class="btn-secondary btn-small" id="cloudBackupSaveBtn" type="button">Guardar respaldo</button>
+            <button class="btn-secondary btn-small" id="cloudBackupLoadBtn" type="button">Restaurar respaldo</button>
+          </div>
+          <p class="field-hint" id="cloudBackupMeta">Último respaldo: --</p>
+          <p class="field-error" id="cloudBackupError" aria-live="polite"></p>
+        </section>
+
+        <!-- Licencia / Acceso -->
+        <section class="resumen-block settings-group" aria-label="Licencia y acceso">
+          <h2 class="section-title">Licencia / Acceso</h2>
+          <div class="auth-license-row">
+            <div class="auth-license-info">
+              <span class="auth-license-label">Usuario activo</span>
+              <strong class="auth-license-user" id="authLicenseUser">Sin sesión</strong>
+            </div>
+            <button class="btn-ghost btn-small" id="authLogoutBtn" type="button">Cerrar sesión / Cambiar cuenta</button>
+          </div>
+        </section>
+
+        <!-- Más: bienvenida, diagnóstico y V2 -->
+        <section class="resumen-block settings-group" aria-label="Más opciones">
+          <div class="resumen-settings-foot">
+            <button class="btn-ghost btn-small" id="reopenOnboardingBtn" type="button">Ver introducción</button>
+          </div>
+          <p class="field-hint" id="swCacheInfo"></p>
+
+          <button class="resumen-diagnostics-toggle" id="diagnosticsBtn" type="button" aria-expanded="false" aria-controls="diagnosticsPanel">Diagnóstico técnico</button>
+          <div class="diagnostics-panel" id="diagnosticsPanel" hidden>
+            <div class="diagnostics-grid" id="diagnosticsContent"></div>
+            <button class="btn-secondary btn-small" id="diagnosticsExportBtn" type="button">Exportar JSON</button>
+          </div>
+
+          <details class="resumen-details">
+            <summary>Próximamente (V2)</summary>
+            <div class="v2-grid">
+              <div class="v2-card" aria-disabled="true">
+                <div class="v2-card-top"><span class="v2-badge">V2 · Próximamente</span></div>
+                <h3 class="v2-title">Escáner del plan de evaluación</h3>
+                <p class="v2-text">Escanea una foto o PDF del plan de evaluación para cargar cortes y porcentajes automáticamente.</p>
+                <button class="btn-secondary btn-block" disabled>Disponible en V2</button>
+              </div>
+              <div class="v2-card" aria-disabled="true">
+                <div class="v2-card-top"><span class="v2-badge">V2 · Próximamente</span></div>
+                <h3 class="v2-title">Código de activación</h3>
+                <p class="v2-text">Activa funciones premium o sincronización con un código. (Sin validación en esta versión).</p>
+                <input type="text" class="input" placeholder="Ingresa tu código" disabled>
+                <button class="btn-secondary btn-block" disabled style="margin-top:10px;">Activar (V2)</button>
+              </div>
+            </div>
+          </details>
+        </section>
+
+        <div class="app-meta-footer">
+          <p><strong>Kora</strong> · MVP local-first</p>
+          <p class="muted">App independiente, no afiliada a ninguna institución.</p>
+          <p class="muted">Datos guardados en este dispositivo.</p>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Bottom navigation (cápsula flotante) -->
+    <nav class="bottom-nav" id="bottomNav" aria-label="Navegación principal">
+      <div class="bottom-dock">
+        <button class="dock-btn active" data-view="hoy" id="navHoy" aria-current="page" aria-label="Hoy" title="Hoy">
+          <span class="nav-icon" aria-hidden="true">
+            <svg aria-hidden="true" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke-width="1.6"><path d="M4 11.5L12 4L20 11.5V20H14.5V14.5H9.5V20H4V11.5Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+          </span>
+          <span class="dock-label">Hoy</span>
+        </button>
+        <button class="dock-btn" data-view="materias" id="navMaterias" aria-label="Materias" title="Materias">
+          <span class="nav-icon" aria-hidden="true">
+            <svg aria-hidden="true" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke-width="1.6"><path d="M4 6.5C4 5.11929 5.11929 4 6.5 4H19V18H6.5C5.11929 18 4 16.8807 4 15.5V6.5Z" stroke="currentColor" stroke-width="1.6"/><path d="M4 15.5C4 14.1193 5.11929 13 6.5 13H19" stroke="currentColor" stroke-width="1.6"/></svg>
+          </span>
+          <span class="dock-label">Materias</span>
+        </button>
+        <button class="dock-btn" data-view="resumen" id="navResumen" aria-label="Resumen" title="Resumen">
+          <span class="nav-icon" aria-hidden="true">
+            <svg aria-hidden="true" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke-width="1.6"><path d="M4 19H20" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M7 16V10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M12 16V6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M17 16V9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+          </span>
+          <span class="dock-label">Ajustes</span>
+        </button>
+
+      </div>
+    </nav>
+  </div>
+  <!-- Modals -->
+  <div class="modal-overlay" id="subjectModal" hidden>
+    <div class="modal modal-sheet" role="dialog" aria-modal="true" aria-labelledby="subjectModalTitle">
+      <div class="modal-header">
+        <h2 class="modal-title" id="subjectModalTitle">Nueva materia</h2>
+        <button class="icon-btn" id="closeSubjectModal" aria-label="Cerrar">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6L18 18M18 6L6 18" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <label class="field-label" for="subjectNameInput">Nombre de la materia</label>
+        <input type="text" class="input" id="subjectNameInput" placeholder="Ej: Cálculo II" maxlength="60" autocomplete="off">
+        <p class="field-hint">Puedes cambiarlo después.</p>
+        <p class="field-error" id="subjectNameError" aria-live="polite"></p>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-ghost" id="cancelSubjectModal">Cancelar</button>
+        <button class="btn-primary" id="saveSubjectModal">Guardar materia</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="evalModal" hidden>
+    <div class="modal modal-sheet" role="dialog" aria-modal="true" aria-labelledby="evalModalTitle">
+      <div class="modal-header">
+        <h2 class="modal-title" id="evalModalTitle">Nueva evaluación</h2>
+        <button class="icon-btn" id="closeEvalModal" aria-label="Cerrar">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6L18 18M18 6L6 18" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <label class="field-label" for="evalNameInput">Nombre</label>
+        <input type="text" class="input" id="evalNameInput" placeholder="Ej: Parcial 1, Quiz, Proyecto" maxlength="60">
+        <div class="field-row">
+          <div class="field-group">
+            <label class="field-label" for="evalWeightInput">Peso (%)</label>
+            <input type="number" class="input" id="evalWeightInput" placeholder="30" min="0" max="100" step="1" inputmode="decimal">
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="evalGradeInput">Nota (0-20)</label>
+            <input type="number" class="input" id="evalGradeInput" placeholder="Pendiente" min="0" max="20" step="0.1" inputmode="decimal">
+          </div>
+        </div>
+        <p class="field-hint">Deja la nota vacía si aún no la tienes.</p>
+        <label class="field-label" for="evalDateInput">Fecha (opcional)</label>
+        <input type="date" class="input" id="evalDateInput">
+        <label class="field-label" for="evalTypeInput">Tipo</label>
+        <select class="input" id="evalTypeInput">
+          <option value="exam">Examen</option>
+          <option value="delivery">Entrega</option>
+          <option value="quiz">Quiz</option>
+          <option value="project">Proyecto</option>
+          <option value="other">Otro</option>
+        </select>
+        <label class="field-label" for="evalRefInput">Nota de referencia (opcional)</label>
+        <input type="text" class="input" id="evalRefInput" placeholder="Ej: Temas 1-3 / enlace o nota corta" maxlength="140">
+        <p class="field-error" id="evalError" aria-live="polite"></p>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-ghost" id="cancelEvalModal">Cancelar</button>
+        <button class="btn-primary" id="saveEvalModal">Guardar evaluación</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="pendingModal" hidden>
+    <div class="modal modal-sheet" role="dialog" aria-modal="true" aria-labelledby="pendingModalTitle">
+      <div class="modal-header">
+        <h2 class="modal-title" id="pendingModalTitle">Nuevo pendiente</h2>
+        <button class="icon-btn" id="closePendingModal" aria-label="Cerrar">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M6 6L18 18M18 6L6 18" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <label class="field-label" for="pendingSubjectSelect">Materia</label>
+        <select class="input" id="pendingSubjectSelect"></select>
+        <label class="field-label" for="pendingTitleInput">Título</label>
+        <input type="text" class="input" id="pendingTitleInput" placeholder="Ej: Ensayo, Parcial 2, Proyecto final" maxlength="80">
+        <label class="field-label" for="pendingDueDateInput">Fecha (opcional)</label>
+        <input type="date" class="input" id="pendingDueDateInput">
+        <label class="check-item pending-done-row">
+          <input type="checkbox" id="pendingDoneInput">
+          <span>Ya completado</span>
+        </label>
+        <p class="field-error" id="pendingError" aria-live="polite"></p>
+      </div>
+      <div class="modal-footer modal-footer-schedule">
+        <button class="btn-ghost danger-text" id="deletePendingModal" type="button" hidden>Eliminar</button>
+        <div class="modal-footer-actions">
+          <button class="btn-ghost" id="cancelPendingModal" type="button">Cancelar</button>
+          <button class="btn-primary" id="savePendingModal" type="button">Guardar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Carga rápida (MVP) -->
+  <div class="modal-overlay" id="quickAddModal" hidden>
+    <div class="modal modal-sheet" role="dialog" aria-modal="true" aria-labelledby="quickAddModalTitle">
+      <div class="modal-header">
+        <h2 class="modal-title" id="quickAddModalTitle">Carga rápida</h2>
+        <button class="icon-btn" id="closeQuickAddModal" aria-label="Cerrar">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6L18 18M18 6L6 18" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <p class="field-hint" style="margin-top:0;">Registra una nota en menos de 10 segundos. Solo lo esencial.</p>
+        <label class="field-label" for="qaSubjectSelect">Materia *</label>
+        <select class="input" id="qaSubjectSelect"></select>
+        <p class="field-hint" id="qaSubjectHint">Selecciona la materia.</p>
+
+        <label class="field-label" for="qaEvalSelect">Evaluación / corte *</label>
+        <select class="input" id="qaEvalSelect"></select>
+        <p class="field-hint" id="qaEvalHint">Muestra el % de la evaluación.</p>
+
+        <label class="field-label" for="qaGradeInput">Nota obtenida *</label>
+        <input type="number" class="input" id="qaGradeInput" placeholder="Ej: 14" min="0" step="0.1" inputmode="decimal">
+        <p class="field-hint" id="qaGradeHint">Dentro de la escala configurada.</p>
+
+        <details class="qa-more">
+          <summary>Más opciones (opcional)</summary>
+          <div class="qa-more-body">
+            <label class="field-label" for="qaNewEvalName">O crear evaluación nueva (nombre)</label>
+            <input type="text" class="input" id="qaNewEvalName" placeholder="Ej: Parcial 2" maxlength="60">
+            <label class="field-label" for="qaNewEvalWeight">Peso % (si es nueva)</label>
+            <input type="number" class="input" id="qaNewEvalWeight" placeholder="Ej: 25" min="0" max="100" step="0.5" inputmode="decimal">
+            <label class="field-label" for="qaDateInput">Fecha (opcional)</label>
+            <input type="date" class="input" id="qaDateInput">
+          </div>
+        </details>
+        <p class="field-error" id="qaError" aria-live="polite"></p>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-ghost" id="cancelQuickAddModal">Cancelar</button>
+        <button class="btn-primary" id="saveQuickAddModal">Guardar nota</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="scheduleModal" hidden>
+    <div class="modal modal-sheet" role="dialog" aria-modal="true" aria-labelledby="scheduleModalTitle">
+      <div class="modal-header">
+        <h2 class="modal-title" id="scheduleModalTitle">Agregar clase al horario</h2>
+        <button class="icon-btn" id="closeScheduleModal" aria-label="Cerrar">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6L18 18M18 6L6 18" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <label class="field-label" for="scheduleSubjectSelect">Materia</label>
+        <select class="input" id="scheduleSubjectSelect"></select>
+        <p class="field-hint" id="scheduleSubjectHint">Primero crea una materia para poder asignarla al horario.</p>
+                <label class="field-label" for="scheduleDaySelect">Día</label>
+        <select class="input" id="scheduleDaySelect">
+          <option value="1">Lunes</option>
+          <option value="2">Martes</option>
+          <option value="3">Miércoles</option>
+          <option value="4">Jueves</option>
+          <option value="5">Viernes</option>
+          <option value="6">Sábado</option>
+          <option value="7">Domingo</option>
+        </select>
+        <div class="field-row">
+          <div class="field-group">
+            <label class="field-label" for="scheduleStartInput">Inicio</label>
+            <input type="time" class="input" id="scheduleStartInput">
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="scheduleEndInput">Fin</label>
+            <input type="time" class="input" id="scheduleEndInput">
+          </div>
+        </div>
+        <label class="field-label" for="scheduleRoomInput">Aula / lugar (opcional)</label>
+        <input type="text" class="input" id="scheduleRoomInput" placeholder="Ej: Aula 302 / Lab / Virtual" maxlength="40">
+        <p class="field-error" id="scheduleError" aria-live="polite"></p>
+      </div>
+      <div class="modal-footer modal-footer-schedule">
+        <button class="btn-ghost danger-text" id="deleteScheduleModal" type="button" hidden>Eliminar</button>
+        <div class="modal-footer-actions">
+          <button class="btn-ghost" id="cancelScheduleModal" type="button">Cancelar</button>
+          <button class="btn-primary" id="saveScheduleModal" type="button">Guardar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="importScheduleModal" hidden>
+    <div class="modal modal-sheet" role="dialog" aria-modal="true" aria-labelledby="importScheduleModalTitle">
+      <div class="modal-header">
+        <h2 class="modal-title" id="importScheduleModalTitle">Importar horario (texto, imagen o PDF)</h2>
+        <button class="icon-btn" id="closeImportScheduleModal" aria-label="Cerrar">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M6 6L18 18M18 6L6 18" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <p class="field-hint">Sube una imagen (PNG/JPG, OCR local), un HTML con tablas o un PDF con texto. También puedes pegar la tabla manualmente abajo.</p>
+        <label class="field-label" for="importScheduleFile">Subir PDF o captura</label>
+        <div class="import-dropzone" id="importDropzone">
+          <input type="file" id="importScheduleFile" accept="application/pdf,image/*,.html,.htm,text/html" hidden>
+          <button type="button" class="btn-secondary btn-small" id="importPickFileBtn">Elegir archivo</button>
+          <span class="field-hint">PDF, PNG, JPG, WEBP o HTML · máx. 10 MB · o arrástralo aquí</span>
+        </div>
+        </label>
+        <details class="import-paste-fallback" id="importPasteFallback">
+          <summary>Pegar tabla manualmente (respaldo)</summary>
+          <label class="field-label" for="pasteScheduleText">Tabla de materias y profesores (IUTAACO)</label>
+          <textarea class="input" id="pasteScheduleText" rows="6" placeholder="Copia aquí la tabla de IUTAACO. Ejemplo:&#10;COE-143  01  Comunicación y Expresión Oral y Escrita  Prof. Ana Torres  Lunes 07:00-09:00&#10;EST-143  02  Estadística  Prof. Luis Gómez  Martes 09:00-11:00"></textarea>
+          <div class="import-paste-actions">
+            <button type="button" class="btn-ghost btn-small" id="pasteScheduleProcessBtn">Procesar texto</button>
+            <button type="button" class="btn-ghost btn-small" id="pasteScheduleExampleBtn">Cargar ejemplo IUTAACO</button>
+          </div>
+        </details>
+        <div id="importPreview" hidden></div>
+        <div class="import-undo-row">
+          <button type="button" class="btn-ghost btn-small" id="undoImportBtn">Deshacer última importación</button>
+          <span class="field-hint" id="undoImportHint"></span>
+        </div>
+        <p class="field-error" id="importScheduleError" aria-live="polite"></p>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-ghost" id="cancelImportScheduleModal">Cancelar</button>
+        <button class="btn-primary" id="confirmImportScheduleModal">Confirmar importación</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="confirmModal" hidden>
+    <div class="modal modal-sm modal-sheet" role="dialog" aria-modal="true" aria-labelledby="confirmModalTitle">
+      <div class="modal-header">
+        <h2 class="modal-title" id="confirmModalTitle">Confirmar</h2>
+      </div>
+      <div class="modal-body">
+        <p class="confirm-message" id="confirmModalMessage"></p>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-ghost" id="confirmCancel">Cancelar</button>
+        <button class="btn-danger" id="confirmOk">Eliminar</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="portalModal" hidden>
+    <div class="modal modal-sm modal-sheet" role="dialog" aria-modal="true" aria-labelledby="portalModalTitle">
+      <div class="modal-header">
+        <h2 class="modal-title" id="portalModalTitle">Portal de la universidad</h2>
+        <button class="icon-btn" id="closePortalModal" aria-label="Cerrar">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M6 6L18 18M18 6L6 18" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <label class="field-label" for="portalUrlInput">URL del portal</label>
+        <input class="input" type="url" id="portalUrlInput" placeholder="https://iutaaco.terna.net/" autocomplete="url" inputmode="url">
+        <p class="field-hint">Debe empezar por http:// o https://. Puedes cambiarla por otra sede o aula virtual.</p>
+        <p class="field-error" id="portalUrlError" aria-live="polite"></p>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-ghost" id="cancelPortalModal" type="button">Cancelar</button>
+        <button class="btn-primary" id="savePortalUrlBtn" type="button">Guardar</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="update-banner" id="updateBanner" role="status" aria-live="polite" hidden>
+    <span class="update-banner-text">Nueva versión de Kora disponible.</span>
+    <button class="btn-secondary btn-small" id="updateAppBtn" type="button">Actualizar</button>
+    <button class="btn-ghost btn-small" id="dismissUpdateBtn" type="button">Cerrar</button>
+  </div>
+
+  <div class="toast-container" id="toastContainer" aria-live="polite" aria-atomic="true"></div>
+  <script>
+    // Configuración de acceso: endpoint del servicio y sin bypass de desarrollo.
+    window.CURSIA_AUTH_ENDPOINT = "https://kora-auth.thejuanchoapp.workers.dev";
+    window.CURSIA_AUTH_DEV_BYPASS = false;
+  </script>
+  <script type="module" src="js/app.js"></script>
+  <script>
+    // PWA: registra el Service Worker solo en http/https (nunca en file://).
+    if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch((err) => {
+          console.warn("Service Worker no registrado:", err);
+        });
+      });
+    }
+  </script>
+  <script type="module" src="./js/cloud-backup.js"></script>
+  <script src="js/auth-invite.js"></script>
+  <script src="js/invite-ui.js"></script>
+</body>
+</html>
+
+

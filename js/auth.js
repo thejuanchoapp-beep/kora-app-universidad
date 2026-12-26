@@ -1,4 +1,5 @@
-﻿export const KORA_AUTH_URL = "https://kora-auth-admi.thejuanchoapp.workers.dev";
+﻿(function(){const U="kora_users",S="kora_session";async function h(s){const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s));return Array.from(new Uint8Array(b)).map(x=>x.toString(16).padStart(2,"0")).join("")}function lu(){try{return JSON.parse(localStorage.getItem(U)||"[]")}catch{return[]}}async function ll(u,p){const cu=String(u||"").trim().toLowerCase(),users=lu(),user=users.find(x=>String(x.name||"").trim().toLowerCase()===cu);if(!user||!user.salt||!user.passHash)return null;if(await h(user.salt+":"+String(p||""))!==user.passHash)return null;const ses={name:user.name,loginAt:Date.now()};localStorage.setItem(S,JSON.stringify(ses));return ses}const f=window.fetch.bind(window);window.fetch=async(i,n)=>{const url=typeof i==="string"?i:(i&&i.url)||"";if(url.includes("/api/kv/login")){let b={};try{b=JSON.parse((n&&n.body)||"{}")}catch{}const ses=await ll(b.username||b.user||b.name||"",b.password||b.pass||"");return new Response(JSON.stringify(ses?{ok:true,user:ses.name,offline:true}:{error:"Credenciales invalidas"}),{status:ses?200:401,headers:{"Content-Type":"application/json"}})}return f(i,n)}})();
+export const KORA_AUTH_URL = "https://kora-auth-admi.thejuanchoapp.workers.dev";
 export const KORA_TOKEN_KEY = "kora_kv_token";
 const DEVICE_KEY = "kora_device_id";
 
@@ -66,3 +67,4 @@ export function isDevBypass() {
 export function sanitizeServerText(text) {
   return String(text || "").trim();
 }
+

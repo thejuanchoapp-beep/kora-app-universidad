@@ -1,4 +1,4 @@
-const KORA_WORKER_URL = "https://kora-auth-admi.thejuanchoapp.workers.dev";
+﻿const KORA_WORKER_URL = "https://kora-auth.thejuanchoapp.workers.dev";
 const TOKEN_KEYS = ["kora_kv_token", "kora_token", "auth_token", "token"];
 
 export function getKoraToken() {

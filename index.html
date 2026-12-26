@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿?<!DOCTYPE html>
 <html lang="es">
 <head>
     <meta charset="utf-8">
@@ -24,7 +24,7 @@
     @keyframes cursiaSplashOut{0%,28%{opacity:1;visibility:visible}100%{opacity:0;visibility:hidden}}
     @media (prefers-reduced-motion: reduce){.splash-overlay{display:none;animation:none}}
   </style>
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' https://kora-auth-admi.thejuanchoapp.workers.dev; object-src 'none'; base-uri 'self'; form-action 'self';">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' https://kora-auth.thejuanchoapp.workers.dev; object-src 'none'; base-uri 'self'; form-action 'self';">
 </head>
 <body>
   <div class="splash-overlay" id="splashOverlay" aria-hidden="true">
@@ -1116,7 +1116,7 @@
   <div class="toast-container" id="toastContainer" aria-live="polite" aria-atomic="true"></div>
   <script>
     // Configuración de acceso: endpoint del servicio y sin bypass de desarrollo.
-    window.CURSIA_AUTH_ENDPOINT = "https://kora-auth-admi.thejuanchoapp.workers.dev";
+    window.CURSIA_AUTH_ENDPOINT = "https://kora-auth.thejuanchoapp.workers.dev";
     window.CURSIA_AUTH_DEV_BYPASS = false;
   </script>
   <script type="module" src="js/app.js"></script>
@@ -1131,5 +1131,9 @@
     }
   </script>
   <script type="module" src="./js/cloud-backup.js"></script>
+  <script src="js/auth-invite.js"></script>
+  <script src="js/invite-ui.js"></script>
 </body>
 </html>
+
+
